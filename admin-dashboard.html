@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — AutoCare Ops</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Auth Verification Loading Overlay -->
+  <div id="auth-loading-overlay">
+    <div class="spinner-border text-primary" role="status"></div>
+    <p class="text-slate-600 small fw-medium mb-0">Verifying Admin session...</p>
+  </div>
+
+  <!-- Top Navbar -->
+  <nav class="navbar app-navbar sticky-top">
+    <div class="container-fluid px-3 px-lg-4 py-1">
+      <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="#">
+        <span class="brand-mark"><i class="bi bi-speedometer2"></i></span>
+        <span>AutoCare <span class="text-primary">Admin</span></span>
+      </a>
+
+      <div class="d-flex align-items-center gap-2 gap-sm-3">
+        <button id="seed-demo-btn" class="btn btn-outline-primary btn-sm" title="Populate sample vehicles, job cards, maintenance logs, and bills for viva/demo">
+          <i class="bi bi-database-add me-1"></i> <span class="d-none d-md-inline">Seed Demo Data</span>
+        </button>
+        <div class="text-end d-none d-sm-block">
+          <div class="fw-semibold small" id="nav-user-name">Admin</div>
+          <div class="text-slate-500" style="font-size: 0.75rem;" id="nav-user-email"></div>
+        </div>
+        <span class="badge bg-dark rounded-pill px-3 py-2" id="nav-user-role">
+          Station Admin
+        </span>
+        <button id="logout-btn" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-box-arrow-right me-1"></i> Logout
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Workspace -->
+  <main class="container-fluid px-3 px-lg-4 py-4" style="max-width: 1400px;">
+    <div class="mb-4">
+      <h3 class="fw-bold mb-1">Service Station Operations</h3>
+      <p class="text-slate-500 small mb-0">
+        Approve requests, assign mechanics, generate itemized INR invoices, manage payments, and oversee fleet records.
+      </p>
+    </div>
+
+    <!-- KPI Overview Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-xl-3">
+        <div class="kpi-card d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-slate-500 small fw-medium">Pending Approval</div>
+            <div class="fs-3 fw-bold" id="admin-kpi-pending">0</div>
+          </div>
+          <div class="kpi-icon bg-warning-subtle text-warning-emphasis"><i class="bi bi-inbox-fill"></i></div>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="kpi-card d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-slate-500 small fw-medium">In Service / Completed</div>
+            <div class="fs-3 fw-bold" id="admin-kpi-active">0</div>
+          </div>
+          <div class="kpi-icon bg-info-subtle text-info-emphasis"><i class="bi bi-wrench-adjustable"></i></div>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="kpi-card d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-slate-500 small fw-medium">Collected Revenue</div>
+            <div class="fs-3 fw-bold text-success" id="admin-kpi-revenue">₹0</div>
+          </div>
+          <div class="kpi-icon bg-success-subtle text-success-emphasis"><i class="bi bi-currency-rupee"></i></div>
+        </div>
+      </div>
+      <div class="col-6 col-xl-3">
+        <div class="kpi-card d-flex justify-content-between align-items-center">
+          <div>
+            <div class="text-slate-500 small fw-medium">Registered Vehicles</div>
+            <div class="fs-3 fw-bold" id="admin-kpi-vehicles">0</div>
+          </div>
+          <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-car-front-fill"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section Navigation -->
+    <ul class="nav nav-pills nav-pills-clean gap-2 mb-3" id="adminTabs" role="tablist">
+      <li class="nav-item">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#admin-tab-jobs" type="button">
+          <i class="bi bi-clipboard2-pulse me-1"></i> Job Cards &amp; Dispatch
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-tab-bills" type="button">
+          <i class="bi bi-receipt-cutoff me-1"></i> Billing &amp; Invoices
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-tab-vehicles" type="button">
+          <i class="bi bi-car-front me-1"></i> Vehicles &amp; Reminders
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-tab-users" type="button">
+          <i class="bi bi-people me-1"></i> Users &amp; Staff
+        </button>
+      </li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- Job Cards & Dispatch Tab -->
+      <div class="tab-pane fade show active" id="admin-tab-jobs">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap gap-2" id="admin-job-filters">
+            <button class="btn btn-dark btn-sm active" data-filter="ALL">All</button>
+            <button class="btn btn-outline-secondary btn-sm" data-filter="Pending">Pending</button>
+            <button class="btn btn-outline-secondary btn-sm" data-filter="In Service">In Service</button>
+            <button class="btn btn-outline-secondary btn-sm" data-filter="Completed">Completed</button>
+            <button class="btn btn-outline-secondary btn-sm" data-filter="Delivered">Delivered</button>
+          </div>
+        </div>
+
+        <div class="surface-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-clean mb-0">
+              <thead>
+                <tr>
+                  <th>Vehicle &amp; Owner</th>
+                  <th>Complaint &amp; Mileage</th>
+                  <th>Assigned Mechanic</th>
+                  <th>Parts &amp; Labor</th>
+                  <th>Status</th>
+                  <th class="text-end">Admin Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-jobs-tbody">
+                <tr><td colspan="6" class="text-center text-slate-500 py-4">Loading service requests...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Billing & Invoices Tab -->
+      <div class="tab-pane fade" id="admin-tab-bills">
+        <div class="surface-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-clean mb-0">
+              <thead>
+                <tr>
+                  <th>Invoice #</th>
+                  <th>Vehicle</th>
+                  <th>Owner</th>
+                  <th>Parts + Labor</th>
+                  <th>Total (INR)</th>
+                  <th>Payment Status</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="admin-bills-tbody">
+                <tr><td colspan="7" class="text-center text-slate-500 py-4">Loading bills...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vehicles & Reminders Tab -->
+      <div class="tab-pane fade" id="admin-tab-vehicles">
+        <div class="surface-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-clean mb-0">
+              <thead>
+                <tr>
+                  <th>Reg Number</th>
+                  <th>Make &amp; Model</th>
+                  <th>Owner</th>
+                  <th>Current Mileage</th>
+                  <th>Next Service Due</th>
+                  <th>Reminder Status</th>
+                </tr>
+              </thead>
+              <tbody id="admin-vehicles-tbody">
+                <tr><td colspan="6" class="text-center text-slate-500 py-4">Loading vehicles...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Users & Staff Tab -->
+      <div class="tab-pane fade" id="admin-tab-users">
+        <div class="surface-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-clean mb-0">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>Role</th>
+                  <th>Joined</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody">
+                <tr><td colspan="5" class="text-center text-slate-500 py-4">Loading user records...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Assign Mechanic Modal -->
+  <div class="modal fade" id="assignMechanicModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Assign Mechanic</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="assign-mechanic-form">
+          <div class="modal-body">
+            <input type="hidden" id="assign-jobcard-id" />
+            <div class="p-3 rounded-3 bg-light border mb-3 small" id="assign-job-summary"></div>
+            <label for="assign-mechanic-select" class="form-label small fw-semibold">Select Available Mechanic</label>
+            <select class="form-select" id="assign-mechanic-select" required>
+              <option value="">Choose a mechanic...</option>
+            </select>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary fw-semibold" id="confirm-assign-btn">Assign Mechanic</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Itemized Invoice Modal -->
+  <div class="modal fade" id="generateBillModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Generate Itemized Invoice (INR)</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="generate-bill-form">
+          <div class="modal-body">
+            <input type="hidden" id="bill-jobcard-id" />
+            <div class="p-3 rounded-3 bg-light border mb-3 small" id="bill-job-meta"></div>
+
+            <h6 class="fw-semibold small text-uppercase text-slate-500 mb-2">Parts &amp; Line Items</h6>
+            <div class="table-responsive mb-3">
+              <table class="table table-sm table-bordered mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Description</th>
+                    <th class="text-end" style="width: 150px;">Amount (₹)</th>
+                  </tr>
+                </thead>
+                <tbody id="bill-items-preview"></tbody>
+              </table>
+            </div>
+
+            <div class="row g-3 align-items-center">
+              <div class="col-sm-4">
+                <label for="bill-labor-input" class="form-label small fw-semibold">Labor Charge (₹)</label>
+                <input type="number" class="form-control" id="bill-labor-input" min="0" step="1" required />
+              </div>
+              <div class="col-sm-4">
+                <label for="bill-payment-status" class="form-label small fw-semibold">Initial Payment Status</label>
+                <select class="form-select" id="bill-payment-status">
+                  <option value="Pending">Pending</option>
+                  <option value="Paid">Paid</option>
+                </select>
+              </div>
+              <div class="col-sm-4 text-sm-end">
+                <div class="text-slate-500 small">Grand Total</div>
+                <div class="fs-4 fw-bold text-primary" id="bill-grand-total-preview">₹0.00</div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success fw-semibold" id="confirm-generate-bill-btn">
+              <i class="bi bi-receipt me-1"></i> Save &amp; Issue Invoice
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Preview / Print Modal -->
+  <div class="modal fade" id="receiptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Invoice Preview</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" id="receipt-modal-body"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-outline-dark" id="download-receipt-btn">
+            <i class="bi bi-download me-1"></i> Download Receipt
+          </button>
+          <button type="button" class="btn btn-primary" id="print-receipt-btn">
+            <i class="bi bi-printer me-1"></i> Print / Save PDF
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

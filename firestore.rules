@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -----------------------------------------------------------------------
+    // Helper Functions for Role-Based Access Control (RBAC)
+    // -----------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasRole(role) {
+      return isSignedIn()
+        && exists(userDocPath())
+        && get(userDocPath()).data.role == role;
+    }
+
+    function isOwner() {
+      return hasRole('owner');
+    }
+
+    function isMechanic() {
+      return hasRole('mechanic');
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    // -----------------------------------------------------------------------
+    // 1. users/{uid}
+    // -----------------------------------------------------------------------
+    match /users/{uid} {
+      // Users can read their own profile; Admins can read all user profiles
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+
+      // New users create their own profile on registration (or Admin seeds demo users)
+      allow create: if isSignedIn() && (
+        (
+          request.auth.uid == uid
+          && request.resource.data.uid == uid
+          && request.resource.data.role in ['owner', 'mechanic', 'admin']
+        )
+        || isAdmin()
+      );
+
+      // Users can update own non-role fields; Admins can manage any user
+      allow update: if isSignedIn() && (
+        (request.auth.uid == uid && request.resource.data.role == resource.data.role)
+        || isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. vehicles/{vehicleId}
+    // -----------------------------------------------------------------------
+    match /vehicles/{vehicleId} {
+      // Owners read their own vehicles; Mechanics & Admins can read vehicle specs
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isMechanic()
+        || isAdmin()
+      );
+
+      // Owners create vehicles tied to their UID; Admins can create/seed vehicles
+      allow create: if isSignedIn() && (
+        isAdmin()
+        || (isOwner() && request.resource.data.ownerId == request.auth.uid)
+      );
+
+      // Owners edit own vehicles; Mechanics can only update service-schedule fields on completion
+      allow update: if isSignedIn() && (
+        isAdmin()
+        || (
+          isOwner()
+          && resource.data.ownerId == request.auth.uid
+          && request.resource.data.ownerId == resource.data.ownerId
+        )
+        || (
+          isMechanic()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'currentMileage',
+            'lastServiceDate',
+            'lastServiceMileage',
+            'nextServiceDueMileage',
+            'nextServiceDueDate'
+          ])
+        )
+      );
+
+      allow delete: if isSignedIn() && (
+        isAdmin()
+        || (isOwner() && resource.data.ownerId == request.auth.uid)
+      );
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. jobCards/{jobCardId}
+    // -----------------------------------------------------------------------
+    match /jobCards/{jobCardId} {
+      // Owner reads own jobs, Mechanic reads assigned jobs, Admin reads all
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || resource.data.mechanicId == request.auth.uid
+        || isAdmin()
+      );
+
+      // Owners can create new job cards strictly with initial status "Pending"
+      allow create: if isSignedIn() && (
+        isAdmin()
+        || (
+          isOwner()
+          && request.resource.data.ownerId == request.auth.uid
+          && request.resource.data.status == 'Pending'
+        )
+      );
+
+      // Enforces sequential status progression for Mechanics:
+      // Pending -> In Service -> Completed. Only Admin can assign or mark Delivered.
+      allow update: if isSignedIn() && (
+        isAdmin()
+        || (
+          isMechanic()
+          && resource.data.mechanicId == request.auth.uid
+          && request.resource.data.mechanicId == resource.data.mechanicId
+          && request.resource.data.ownerId == resource.data.ownerId
+          && (
+            (resource.data.status == 'Pending' && request.resource.data.status == 'In Service')
+            || (resource.data.status == 'In Service' && request.resource.data.status in ['In Service', 'Completed'])
+          )
+        )
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. maintenanceLogs/{logId}
+    // -----------------------------------------------------------------------
+    match /maintenanceLogs/{logId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isMechanic()
+        || isAdmin()
+      );
+
+      // Created automatically when a Mechanic completes a job (or seeded by Admin)
+      allow create: if isSignedIn() && (isMechanic() || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. bills/{billId}
+    // -----------------------------------------------------------------------
+    match /bills/{billId} {
+      // Owners read their own invoices; Admins manage billing & payment status
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid
+        || isAdmin()
+      );
+
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}
