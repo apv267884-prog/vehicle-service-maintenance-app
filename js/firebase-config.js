@@ -15,14 +15,13 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/fireba
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-// TODO: Replace these placeholder keys with your Firebase project's Web App credentials
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyD9BZRC8UQjIhNSCtivCOD-xrmjK7zT1GU",
+  authDomain: "vehicle-service-maintena-82cd5.firebaseapp.com",
+  projectId: "vehicle-service-maintena-82cd5",
+  storageBucket: "vehicle-service-maintena-82cd5.firebasestorage.app",
+  messagingSenderId: "689438176556",
+  appId: "1:689438176556:web:91dc380d90065fca832889"
 };
 
 /**
