@@ -1,10 +1,11 @@
 /**
  * js/admin.js
  * ---------------------------------------------------------------------------
- * Station Admin / Service Manager Dashboard Logic:
+ * Station Admin / Service Manager Dashboard Logic (Walk-In Operations):
  * - Protected by RBAC (only role === "admin" may access)
  * - Real-time `onSnapshot` listeners for jobCards, bills, vehicles, and users
- * - Incoming request approval & Mechanic assignment (users where role == "mechanic")
+ * - Direct walk-in Job Card intake + Vehicle registration/update via writeBatch
+ * - Mechanic assignment (users where role == "mechanic")
  * - Itemized INR invoice generation from Completed job cards (`bills`)
  * - Payment status toggle (`Pending` <-> `Paid`)
  * - Final delivery approval (`Completed` -> `Delivered` after billing)
@@ -48,6 +49,7 @@ let activeReceiptContext = null;
 let pendingBillItems = [];
 
 // Bootstrap modal instances
+let newJobCardModal = null;
 let assignModal = null;
 let generateBillModal = null;
 let receiptModal = null;
@@ -57,6 +59,7 @@ async function initAdminDashboard() {
     const session = await protectDashboardPage("admin");
     currentUser = session.user;
 
+    newJobCardModal = new window.bootstrap.Modal(document.getElementById("newJobCardModal"));
     assignModal = new window.bootstrap.Modal(document.getElementById("assignMechanicModal"));
     generateBillModal = new window.bootstrap.Modal(document.getElementById("generateBillModal"));
     receiptModal = new window.bootstrap.Modal(document.getElementById("receiptModal"));
@@ -109,7 +112,7 @@ function startRealtimeListeners() {
     (err) => showToast("Error syncing vehicles: " + err.message, "danger")
   );
 
-  // 4. Users (Owners, Mechanics, Admins)
+  // 4. Users (Mechanics and Admins)
   onSnapshot(
     collection(db, "users"),
     (snap) => {
@@ -148,6 +151,38 @@ function getAvailableMechanics() {
   return allUsers.filter((u) => u.role === "mechanic");
 }
 
+function getCustomerLabel(record) {
+  return record.customerName || record.ownerName || "Walk-In Customer";
+}
+
+/**
+ * Populates the mechanic selector inside the New Walk-In Job Card modal.
+ */
+function populateNewJobMechanicSelect() {
+  const select = document.getElementById("job-mechanic-select");
+  const mechanics = getAvailableMechanics();
+
+  select.innerHTML =
+    `<option value="">Leave unassigned (Pending)</option>` +
+    mechanics
+      .map(
+        (m) =>
+          `<option value="${escapeHtml(m.uid)}">${escapeHtml(m.name)} (${escapeHtml(
+            m.phone || m.email
+          )})</option>`
+      )
+      .join("");
+}
+
+/**
+ * Opens the New Walk-In Job Card intake modal.
+ */
+function openNewJobCardModal() {
+  document.getElementById("new-jobcard-form").reset();
+  populateNewJobMechanicSelect();
+  newJobCardModal.show();
+}
+
 /**
  * Renders the Job Cards & Dispatch table with contextual Admin actions.
  */
@@ -169,8 +204,8 @@ function renderJobCardsTable() {
       const partsCost = parts.reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
       const totalEst = partsCost + (Number(job.laborCharge) || 0);
       const existingBill = allBills.find((b) => b.jobCardId === job.jobCardId);
+      const customerName = getCustomerLabel(job);
 
-      // Build valid Admin action buttons based on job status & billing state
       let actionsHtml = "";
       if (job.status === "Pending") {
         actionsHtml = `
@@ -216,7 +251,12 @@ function renderJobCardsTable() {
             <div class="fw-bold">${escapeHtml(job.makeModel)}</div>
             <div class="small">
               <span class="badge bg-light text-dark border mono-code">${escapeHtml(job.regNumber)}</span>
-              <span class="text-slate-600 ms-1">${escapeHtml(job.ownerName)}</span>
+              <span class="text-slate-600 ms-1">${escapeHtml(customerName)}</span>
+              ${
+                job.customerPhone
+                  ? `<span class="text-slate-500 ms-1">&bull; ${escapeHtml(job.customerPhone)}</span>`
+                  : ""
+              }
             </div>
           </td>
           <td style="max-width: 260px;">
@@ -275,7 +315,7 @@ function renderBillsTable() {
         <tr>
           <td class="mono-code fw-semibold">${escapeHtml(bill.billId)}</td>
           <td><span class="badge bg-light text-dark border mono-code">${escapeHtml(bill.regNumber)}</span></td>
-          <td>${escapeHtml(bill.ownerName)}</td>
+          <td>${escapeHtml(getCustomerLabel(bill))}</td>
           <td class="small">${itemsCount} item(s) + ${formatINR(bill.laborCharge)} labor</td>
           <td class="fw-bold">${formatINR(bill.totalAmount)}</td>
           <td>${getPaymentBadge(bill.paymentStatus)}</td>
@@ -341,7 +381,10 @@ function renderVehiclesTable() {
             <div class="fw-semibold">${escapeHtml(v.makeModel)}</div>
             <div class="small text-slate-500">${escapeHtml(v.vehicleType)}</div>
           </td>
-          <td>${escapeHtml(v.ownerName)}</td>
+          <td>
+            <div>${escapeHtml(getCustomerLabel(v))}</div>
+            ${v.customerPhone ? `<div class="small text-slate-500">${escapeHtml(v.customerPhone)}</div>` : ""}
+          </td>
           <td>${formatMileage(v.currentMileage)}</td>
           <td class="small">
             <div>${formatMileage(v.nextServiceDueMileage)}</div>
@@ -369,7 +412,6 @@ function renderUsersTable() {
   }
 
   const roleBadgeMap = {
-    owner: "bg-primary-subtle text-primary-emphasis border border-primary-subtle",
     mechanic: "bg-info-subtle text-info-emphasis border border-info-subtle",
     admin: "bg-dark text-white"
   };
@@ -422,7 +464,7 @@ function openAssignMechanicModal(jobCardId) {
   document.getElementById("assign-jobcard-id").value = job.jobCardId;
   document.getElementById("assign-job-summary").innerHTML = `
     <div><strong>Vehicle:</strong> ${escapeHtml(job.regNumber)} — ${escapeHtml(job.makeModel)}</div>
-    <div><strong>Owner:</strong> ${escapeHtml(job.ownerName)}</div>
+    <div><strong>Customer:</strong> ${escapeHtml(getCustomerLabel(job))}</div>
     <div><strong>Issue:</strong> ${escapeHtml(job.complaint)}</div>
   `;
 
@@ -449,7 +491,7 @@ function openGenerateBillModal(jobCardId) {
   document.getElementById("bill-job-meta").innerHTML = `
     <div class="d-flex flex-wrap justify-content-between gap-2">
       <div><strong>Vehicle:</strong> ${escapeHtml(job.regNumber)} (${escapeHtml(job.makeModel)})</div>
-      <div><strong>Owner:</strong> ${escapeHtml(job.ownerName)}</div>
+      <div><strong>Customer:</strong> ${escapeHtml(getCustomerLabel(job))}</div>
       <div><strong>Mechanic:</strong> ${escapeHtml(job.mechanicName)}</div>
     </div>
     ${
@@ -536,8 +578,8 @@ function openReceiptPreview(billId) {
 
 /**
  * Optional Demo Data Seeding Helper for viva/presentation:
- * Seeds sample vehicles, jobCards across all statuses, a maintenanceLog, and a bill
- * using a Firestore writeBatch. Uses real registered Owner/Mechanic UIDs if present.
+ * Seeds walk-in sample vehicles, jobCards across statuses, and a maintenanceLog
+ * using a Firestore writeBatch without creating an owner user account.
  */
 async function seedDemoData() {
   const btn = document.getElementById("seed-demo-btn");
@@ -548,26 +590,9 @@ async function seedDemoData() {
     const batch = writeBatch(db);
     const today = todayISO();
 
-    // Reuse existing real owner/mechanic users if registered; otherwise create demo user profiles
-    const realOwner = allUsers.find((u) => u.role === "owner");
     const realMechanic = allUsers.find((u) => u.role === "mechanic");
-
-    const demoOwnerId = realOwner ? realOwner.uid : "demo_owner_01";
-    const demoOwnerName = realOwner ? realOwner.name : "Rohan Deshmukh (Demo)";
-
     const demoMechId = realMechanic ? realMechanic.uid : "demo_mechanic_01";
     const demoMechName = realMechanic ? realMechanic.name : "Vikram Patil (Demo)";
-
-    if (!realOwner) {
-      batch.set(doc(db, "users", demoOwnerId), {
-        uid: demoOwnerId,
-        name: demoOwnerName,
-        email: "rohan.demo@autocare.local",
-        phone: "9820011223",
-        role: "owner",
-        createdAt: serverTimestamp()
-      });
-    }
 
     if (!realMechanic) {
       batch.set(doc(db, "users", demoMechId), {
@@ -580,17 +605,17 @@ async function seedDemoData() {
       });
     }
 
-    // Create 2 sample vehicles (one Due Soon / Overdue, one Up to Date)
     const veh1Ref = doc(db, "vehicles", "demo_veh_creta");
     const veh1Schedule = calculateNextService("2026-06-01", 30000);
     batch.set(veh1Ref, {
       vehicleId: veh1Ref.id,
-      ownerId: demoOwnerId,
-      ownerName: demoOwnerName,
+      customerName: "Rohan Deshmukh (Walk-In)",
+      customerPhone: "9820011223",
+      ownerName: "Rohan Deshmukh (Walk-In)",
       regNumber: "MH-12-AB-1234",
       makeModel: "Hyundai Creta SX (2023)",
       vehicleType: "SUV / MUV",
-      currentMileage: 34750, // Within 500 km of 35,000 -> Due Soon!
+      currentMileage: 34750,
       lastServiceDate: "2026-06-01",
       lastServiceMileage: 30000,
       ...veh1Schedule
@@ -600,8 +625,9 @@ async function seedDemoData() {
     const veh2Schedule = calculateNextService(today, 22400);
     batch.set(veh2Ref, {
       vehicleId: veh2Ref.id,
-      ownerId: demoOwnerId,
-      ownerName: demoOwnerName,
+      customerName: "Ananya Kulkarni (Walk-In)",
+      customerPhone: "9820033445",
+      ownerName: "Ananya Kulkarni (Walk-In)",
       regNumber: "KA-01-MG-5678",
       makeModel: "Maruti Suzuki Swift ZXi",
       vehicleType: "Car / Sedan",
@@ -611,15 +637,15 @@ async function seedDemoData() {
       ...veh2Schedule
     });
 
-    // Job Card 1: Pending (unassigned)
     const job1Ref = doc(db, "jobCards", "demo_job_pending");
     batch.set(job1Ref, {
       jobCardId: job1Ref.id,
       vehicleId: veh1Ref.id,
       regNumber: "MH-12-AB-1234",
       makeModel: "Hyundai Creta SX (2023)",
-      ownerId: demoOwnerId,
-      ownerName: demoOwnerName,
+      customerName: "Rohan Deshmukh (Walk-In)",
+      customerPhone: "9820011223",
+      ownerName: "Rohan Deshmukh (Walk-In)",
       mechanicId: "",
       mechanicName: "Unassigned",
       complaint: "35,000 km periodic service + front brake pad squeaking check",
@@ -628,19 +654,20 @@ async function seedDemoData() {
       mechanicNotes: "",
       partsUsed: [],
       laborCharge: 0,
+      createdBy: currentUser?.uid || "",
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
 
-    // Job Card 2: Completed (ready for Admin invoice generation)
     const job2Ref = doc(db, "jobCards", "demo_job_completed");
     batch.set(job2Ref, {
       jobCardId: job2Ref.id,
       vehicleId: veh2Ref.id,
       regNumber: "KA-01-MG-5678",
       makeModel: "Maruti Suzuki Swift ZXi",
-      ownerId: demoOwnerId,
-      ownerName: demoOwnerName,
+      customerName: "Ananya Kulkarni (Walk-In)",
+      customerPhone: "9820033445",
+      ownerName: "Ananya Kulkarni (Walk-In)",
       mechanicId: demoMechId,
       mechanicName: demoMechName,
       complaint: "Annual engine oil change, AC filter cleaning, and wheel alignment",
@@ -653,17 +680,16 @@ async function seedDemoData() {
         { name: "Cabin AC Air Filter", cost: 580 }
       ],
       laborCharge: 1200,
+      createdBy: currentUser?.uid || "",
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     });
 
-    // Maintenance Log for Completed Job 2
     const logRef = doc(db, "maintenanceLogs", "demo_log_swift");
     batch.set(logRef, {
       logId: logRef.id,
       vehicleId: veh2Ref.id,
       regNumber: "KA-01-MG-5678",
-      ownerId: demoOwnerId,
       jobCardId: job2Ref.id,
       serviceSummary: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and balanced all 4 wheels.",
       serviceDate: today,
@@ -683,6 +709,101 @@ async function seedDemoData() {
 }
 
 function bindEventHandlers() {
+  // Open New Walk-In Job Card modal
+  document.getElementById("open-new-jobcard-btn").addEventListener("click", openNewJobCardModal);
+
+  // Create Walk-In Job Card + Vehicle record via writeBatch
+  document.getElementById("new-jobcard-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("confirm-create-jobcard-btn");
+    btn.disabled = true;
+
+    try {
+      const customerName = document.getElementById("job-customer-name").value.trim();
+      const customerPhone = document.getElementById("job-customer-phone").value.trim();
+      const regNumber = document.getElementById("job-reg-number").value.trim().toUpperCase();
+      const makeModel = document.getElementById("job-make-model").value.trim();
+      const vehicleType = document.getElementById("job-vehicle-type").value;
+      const currentMileage = Number(document.getElementById("job-mileage").value) || 0;
+      const complaint = document.getElementById("job-complaint").value.trim();
+      const mechanicUid = document.getElementById("job-mechanic-select").value;
+
+      if (!customerName || !regNumber || !makeModel || !complaint) {
+        throw new Error("Please complete all required walk-in job card fields.");
+      }
+
+      const mechanic = mechanicUid
+        ? getAvailableMechanics().find((m) => m.uid === mechanicUid)
+        : null;
+
+      const existingVehicle = allVehicles.find(
+        (v) => (v.regNumber || "").toUpperCase() === regNumber
+      );
+
+      const batch = writeBatch(db);
+      const today = todayISO();
+      const vehicleId = existingVehicle?.vehicleId || existingVehicle?.id || regNumber.replace(/[^A-Z0-9]/g, "_");
+      const vehicleRef = doc(db, "vehicles", vehicleId);
+
+      const schedule = calculateNextService(
+        existingVehicle?.lastServiceDate || today,
+        existingVehicle?.lastServiceMileage ?? currentMileage
+      );
+
+      batch.set(
+        vehicleRef,
+        {
+          vehicleId,
+          customerName,
+          customerPhone,
+          ownerName: customerName,
+          regNumber,
+          makeModel,
+          vehicleType,
+          currentMileage,
+          lastServiceDate: existingVehicle?.lastServiceDate || today,
+          lastServiceMileage: existingVehicle?.lastServiceMileage ?? currentMileage,
+          ...schedule,
+          updatedAt: serverTimestamp()
+        },
+        { merge: true }
+      );
+
+      const jobCardRef = doc(collection(db, "jobCards"));
+      batch.set(jobCardRef, {
+        jobCardId: jobCardRef.id,
+        vehicleId,
+        regNumber,
+        makeModel,
+        customerName,
+        customerPhone,
+        ownerName: customerName,
+        mechanicId: mechanic ? mechanic.uid : "",
+        mechanicName: mechanic ? mechanic.name : "Unassigned",
+        complaint,
+        currentMileage,
+        status: mechanic ? "In Service" : "Pending",
+        mechanicNotes: "",
+        partsUsed: [],
+        laborCharge: 0,
+        createdBy: currentUser?.uid || "",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+
+      await batch.commit();
+      newJobCardModal.hide();
+      showToast(
+        `Job card created for ${regNumber}${mechanic ? ` (${mechanic.name})` : ""}.`,
+        "success"
+      );
+    } catch (err) {
+      showToast("Failed to create job card: " + err.message, "danger");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // Job status filter pills
   const filterGroup = document.getElementById("admin-job-filters");
   filterGroup.querySelectorAll("button").forEach((btn) => {
@@ -713,6 +834,7 @@ function bindEventHandlers() {
       await updateDoc(doc(db, "jobCards", jobCardId), {
         mechanicId: mechanic.uid,
         mechanicName: mechanic.name,
+        status: "In Service",
         updatedAt: serverTimestamp()
       });
 
@@ -751,8 +873,9 @@ function bindEventHandlers() {
         jobCardId: job.jobCardId,
         vehicleId: job.vehicleId,
         regNumber: job.regNumber,
-        ownerId: job.ownerId,
-        ownerName: job.ownerName,
+        customerName: getCustomerLabel(job),
+        customerPhone: job.customerPhone || "",
+        ownerName: getCustomerLabel(job),
         items: pendingBillItems,
         laborCharge,
         totalAmount,

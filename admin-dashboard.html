@@ -50,7 +50,7 @@
     <div class="mb-4">
       <h3 class="fw-bold mb-1">Service Station Operations</h3>
       <p class="text-slate-500 small mb-0">
-        Approve requests, assign mechanics, generate itemized INR invoices, manage payments, and oversee fleet records.
+        Log walk-in vehicles, assign mechanics, generate itemized INR invoices, manage payments, and oversee fleet records.
       </p>
     </div>
 
@@ -129,6 +129,9 @@
             <button class="btn btn-outline-secondary btn-sm" data-filter="Completed">Completed</button>
             <button class="btn btn-outline-secondary btn-sm" data-filter="Delivered">Delivered</button>
           </div>
+          <button id="open-new-jobcard-btn" class="btn btn-primary btn-sm fw-semibold" type="button">
+            <i class="bi bi-plus-lg me-1"></i> New Job Card
+          </button>
         </div>
 
         <div class="surface-card overflow-hidden">
@@ -136,7 +139,7 @@
             <table class="table table-clean mb-0">
               <thead>
                 <tr>
-                  <th>Vehicle &amp; Owner</th>
+                  <th>Vehicle &amp; Customer</th>
                   <th>Complaint &amp; Mileage</th>
                   <th>Assigned Mechanic</th>
                   <th>Parts &amp; Labor</th>
@@ -161,7 +164,7 @@
                 <tr>
                   <th>Invoice #</th>
                   <th>Vehicle</th>
-                  <th>Owner</th>
+                  <th>Customer</th>
                   <th>Parts + Labor</th>
                   <th>Total (INR)</th>
                   <th>Payment Status</th>
@@ -185,7 +188,7 @@
                 <tr>
                   <th>Reg Number</th>
                   <th>Make &amp; Model</th>
-                  <th>Owner</th>
+                  <th>Customer</th>
                   <th>Current Mileage</th>
                   <th>Next Service Due</th>
                   <th>Reminder Status</th>
@@ -222,6 +225,73 @@
       </div>
     </div>
   </main>
+
+  <!-- New Walk-In Job Card Modal -->
+  <div class="modal fade" id="newJobCardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">New Walk-In Job Card</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="new-jobcard-form">
+          <div class="modal-body">
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label for="job-customer-name" class="form-label small fw-semibold">Customer Name</label>
+                <input type="text" class="form-control" id="job-customer-name" placeholder="e.g., Rohan Deshmukh" required />
+              </div>
+              <div class="col-sm-6">
+                <label for="job-customer-phone" class="form-label small fw-semibold">Customer Phone</label>
+                <input type="tel" class="form-control" id="job-customer-phone" placeholder="e.g., 9820011223" required />
+              </div>
+
+              <div class="col-sm-4">
+                <label for="job-reg-number" class="form-label small fw-semibold">Registration Number</label>
+                <input type="text" class="form-control text-uppercase mono-code" id="job-reg-number" placeholder="MH-12-AB-1234" required />
+              </div>
+              <div class="col-sm-5">
+                <label for="job-make-model" class="form-label small fw-semibold">Make &amp; Model</label>
+                <input type="text" class="form-control" id="job-make-model" placeholder="e.g., Hyundai Creta SX" required />
+              </div>
+              <div class="col-sm-3">
+                <label for="job-vehicle-type" class="form-label small fw-semibold">Vehicle Type</label>
+                <select class="form-select" id="job-vehicle-type" required>
+                  <option value="Car / Sedan">Car / Sedan</option>
+                  <option value="SUV / MUV">SUV / MUV</option>
+                  <option value="Motorcycle / Scooter">Motorcycle / Scooter</option>
+                  <option value="Commercial / Fleet">Commercial / Fleet</option>
+                </select>
+              </div>
+
+              <div class="col-sm-5">
+                <label for="job-mileage" class="form-label small fw-semibold">Current Mileage (km)</label>
+                <input type="number" class="form-control" id="job-mileage" min="0" step="1" placeholder="e.g., 24500" required />
+              </div>
+              <div class="col-sm-7">
+                <label for="job-mechanic-select" class="form-label small fw-semibold">Assign Mechanic (Optional)</label>
+                <select class="form-select" id="job-mechanic-select">
+                  <option value="">Leave unassigned (Pending)</option>
+                </select>
+                <div class="form-text">Selecting a mechanic starts the job in <strong>In Service</strong> right away.</div>
+              </div>
+
+              <div class="col-12">
+                <label for="job-complaint" class="form-label small fw-semibold">Service Request / Reported Complaint</label>
+                <textarea class="form-control" id="job-complaint" rows="3" placeholder="Describe periodic service, noise, brake check, oil change, etc." required></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary fw-semibold" id="confirm-create-jobcard-btn">
+              <i class="bi bi-check2-circle me-1"></i> Create Job Card
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 
   <!-- Assign Mechanic Modal -->
   <div class="modal fade" id="assignMechanicModal" tabindex="-1" aria-hidden="true">
