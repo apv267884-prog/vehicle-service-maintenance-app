@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AutoCare Ops — Vehicle Service &amp; Maintenance Management System</title>
+  <title>Vehicle Service and Maintenance Management System</title>
 
   <!-- Google Fonts (Inter) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -23,7 +23,7 @@
     <div class="container py-1">
       <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="#">
         <span class="brand-mark"><i class="bi bi-wrench-adjustable-circle"></i></span>
-        <span>AutoCare <span class="text-primary">Ops</span></span>
+        <span>Vehicle Service &amp; Maintenance</span>
       </a>
       <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#landingNav">
         <span class="navbar-toggler-icon"></span>
@@ -50,7 +50,7 @@
       <i class="bi bi-exclamation-triangle-fill fs-5"></i>
       <div>
         <strong>Setup Required:</strong> Replace the placeholder <code>firebaseConfig</code> values inside
-        <code>js/firebase-config.js</code> with your Firebase Spark project credentials before signing in.
+        <code>js/firebase-config.js</code> with your Firebase project credentials before signing in.
       </div>
     </div>
   </div>
@@ -62,14 +62,14 @@
         <!-- Left Hero Copy -->
         <div class="col-lg-6">
           <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle rounded-pill px-3 py-2 mb-3">
-            <i class="bi bi-lightning-charge-fill me-1"></i> Real-Time Service Workshop Platform
+            <i class="bi bi-lightning-charge-fill me-1"></i> Real-Time Workshop Operations Platform
           </span>
           <h1 class="display-5 fw-bold tracking-tight mb-3">
-            Smart Vehicle Service &amp; Maintenance Tracking
+            Vehicle Service and Maintenance Management System
           </h1>
           <p class="lead text-slate-600 mb-4">
-            A unified portal for Vehicle Owners, Service Mechanics, and Station Admins to book services,
-            track live job cards, automate mileage &amp; date reminders, and generate itemized INR invoices.
+            A focused workshop web portal for Station Admins and Service Mechanics to handle walk-in intake,
+            assign repair tasks, track live job cards, check mileage &amp; date service intervals, and generate INR bills.
           </p>
 
           <div class="row g-3 pt-2">
@@ -86,8 +86,8 @@
               <div class="d-flex align-items-start gap-2">
                 <i class="bi bi-check-circle-fill text-success mt-1"></i>
                 <div>
-                  <div class="fw-semibold small">Automated Reminders</div>
-                  <div class="text-slate-500 small">Every +5,000 km or 6 months</div>
+                  <div class="fw-semibold small">Service Interval Checks</div>
+                  <div class="text-slate-500 small">Tracks mileage &amp; due dates easily</div>
                 </div>
               </div>
             </div>
@@ -95,8 +95,8 @@
               <div class="d-flex align-items-start gap-2">
                 <i class="bi bi-check-circle-fill text-success mt-1"></i>
                 <div>
-                  <div class="fw-semibold small">Role-Based Portals</div>
-                  <div class="text-slate-500 small">Owner, Mechanic &amp; Admin RBAC</div>
+                  <div class="fw-semibold small">Two-Role Workflow</div>
+                  <div class="text-slate-500 small">Station Admin &amp; Service Mechanic</div>
                 </div>
               </div>
             </div>
@@ -105,7 +105,7 @@
                 <i class="bi bi-check-circle-fill text-success mt-1"></i>
                 <div>
                   <div class="fw-semibold small">Itemized INR Billing</div>
-                  <div class="text-slate-500 small">Printable parts &amp; labor receipts</div>
+                  <div class="text-slate-500 small">Parts, labor charges &amp; receipts</div>
                 </div>
               </div>
             </div>
@@ -134,7 +134,7 @@
               <!-- Sign In Form -->
               <div class="tab-pane fade show active" id="login-pane" role="tabpanel">
                 <h4 class="fw-bold mb-1">Welcome back</h4>
-                <p class="text-slate-500 small mb-4">Sign in to access your role-specific dashboard.</p>
+                <p class="text-slate-500 small mb-4">Sign in to access your workshop dashboard.</p>
 
                 <form id="login-form">
                   <div class="mb-3">
@@ -151,16 +151,16 @@
                 </form>
               </div>
 
-              <!-- Registration Form with Role Selection -->
+              <!-- Registration Form (Station Admin & Service Mechanic Only) -->
               <div class="tab-pane fade" id="register-pane" role="tabpanel">
-                <h4 class="fw-bold mb-1">Create an account</h4>
-                <p class="text-slate-500 small mb-3">Choose your portal role to get started.</p>
+                <h4 class="fw-bold mb-1">Create staff account</h4>
+                <p class="text-slate-500 small mb-3">Select your workshop role to get started.</p>
 
                 <form id="register-form">
                   <div class="row g-3">
                     <div class="col-md-6">
                       <label for="reg-name" class="form-label small fw-semibold">Full Name</label>
-                      <input type="text" class="form-control" id="reg-name" placeholder="e.g., Aarav Sharma" required />
+                      <input type="text" class="form-control" id="reg-name" placeholder="e.g., Rohan Deshmukh" required />
                     </div>
                     <div class="col-md-6">
                       <label for="reg-phone" class="form-label small fw-semibold">Phone Number</label>
@@ -177,8 +177,7 @@
                     <div class="col-md-6">
                       <label for="reg-role" class="form-label small fw-semibold">Account Role</label>
                       <select class="form-select" id="reg-role" required>
-                        <option value="owner" selected>Vehicle Owner</option>
-                        <option value="mechanic">Service Mechanic</option>
+                        <option value="mechanic" selected>Service Mechanic</option>
                         <option value="admin">Station Admin</option>
                       </select>
                     </div>
@@ -199,17 +198,17 @@
   <section id="features" class="py-5">
     <div class="container py-3">
       <div class="text-center mb-5">
-        <h2 class="fw-bold">Everything Needed for Modern Service Operations</h2>
-        <p class="text-slate-500">Built on Firebase Authentication &amp; Cloud Firestore with real-time synchronization.</p>
+        <h2 class="fw-bold">Practical Tools for Daily Service Station Work</h2>
+        <p class="text-slate-500">Built with HTML5, CSS3, Bootstrap 5, JavaScript, Firebase Auth, and Cloud Firestore.</p>
       </div>
 
       <div class="row g-4">
         <div class="col-md-6 col-lg-3">
           <div class="surface-card surface-card-hover p-4 h-100">
             <div class="feature-icon-box mb-3"><i class="bi bi-car-front"></i></div>
-            <h5 class="fw-bold">Vehicle Garage</h5>
+            <h5 class="fw-bold">Walk-In Vehicle Intake</h5>
             <p class="text-slate-500 small mb-0">
-              Register vehicles with odometer readings and auto-calculate next service due mileage (+5,000 km) &amp; date (+6 months).
+              Log walk-in vehicles quickly, record odometer readings, and track service history and upcoming due dates.
             </p>
           </div>
         </div>
@@ -218,25 +217,25 @@
             <div class="feature-icon-box mb-3"><i class="bi bi-clipboard2-pulse"></i></div>
             <h5 class="fw-bold">Live Job Cards</h5>
             <p class="text-slate-500 small mb-0">
-              Enforced workflow progression from <strong>Pending</strong> to <strong>In Service</strong>, <strong>Completed</strong>, and <strong>Delivered</strong>.
+              Move job cards smoothly across <strong>Pending</strong>, <strong>In Service</strong>, <strong>Completed</strong>, and <strong>Delivered</strong>.
             </p>
           </div>
         </div>
         <div class="col-md-6 col-lg-3">
           <div class="surface-card surface-card-hover p-4 h-100">
             <div class="feature-icon-box mb-3"><i class="bi bi-bell"></i></div>
-            <h5 class="fw-bold">Smart Reminders</h5>
+            <h5 class="fw-bold">Service Reminders</h5>
             <p class="text-slate-500 small mb-0">
-              Automatic "Due Soon" alerts within 500 km or 15 days, and "Overdue" warnings when thresholds are crossed.
+              Spot upcoming or overdue servicing from recorded mileage intervals and next service dates.
             </p>
           </div>
         </div>
         <div class="col-md-6 col-lg-3">
           <div class="surface-card surface-card-hover p-4 h-100">
             <div class="feature-icon-box mb-3"><i class="bi bi-receipt"></i></div>
-            <h5 class="fw-bold">Itemized Invoicing</h5>
+            <h5 class="fw-bold">INR Billing &amp; Receipts</h5>
             <p class="text-slate-500 small mb-0">
-              Generate transparent ₹ INR bills from logged spare parts &amp; labor, track payment status, and print receipts.
+              Enter spare parts and labor charges in ₹ INR, track payment status, and print clear receipts.
             </p>
           </div>
         </div>
@@ -248,32 +247,32 @@
   <section id="workflow" class="py-5 bg-white border-top border-bottom">
     <div class="container py-2">
       <div class="text-center mb-4">
-        <h3 class="fw-bold">End-to-End Service Lifecycle</h3>
-        <p class="text-slate-500 small mb-0">Strict state validation ensures data integrity across all roles.</p>
+        <h3 class="fw-bold">Workshop Job Card Flow</h3>
+        <p class="text-slate-500 small mb-0">Clear steps from walk-in intake and repair execution to billing and delivery.</p>
       </div>
       <div class="row g-3 text-center">
         <div class="col-6 col-lg-3">
           <div class="p-3 rounded-3 bg-light border h-100">
             <span class="badge bg-warning text-dark mb-2">1. Pending</span>
-            <p class="small text-slate-600 mb-0">Owner submits service request &amp; Admin assigns a Mechanic.</p>
+            <p class="small text-slate-600 mb-0">Admin logs walk-in vehicle, notes &amp; tasks, and assigns a Mechanic.</p>
           </div>
         </div>
         <div class="col-6 col-lg-3">
           <div class="p-3 rounded-3 bg-light border h-100">
             <span class="badge bg-info text-dark mb-2">2. In Service</span>
-            <p class="small text-slate-600 mb-0">Mechanic starts job, logs diagnostic notes, parts &amp; labor.</p>
+            <p class="small text-slate-600 mb-0">Mechanic starts work, checks off assigned tasks, and updates status.</p>
           </div>
         </div>
         <div class="col-6 col-lg-3">
           <div class="p-3 rounded-3 bg-light border h-100">
             <span class="badge bg-success mb-2">3. Completed</span>
-            <p class="small text-slate-600 mb-0">Maintenance log recorded &amp; vehicle next due cycle reset.</p>
+            <p class="small text-slate-600 mb-0">Mechanic marks repair completed; service log &amp; next due update save.</p>
           </div>
         </div>
         <div class="col-6 col-lg-3">
           <div class="p-3 rounded-3 bg-light border h-100">
             <span class="badge bg-secondary mb-2">4. Delivered</span>
-            <p class="small text-slate-600 mb-0">Admin generates ₹ INR invoice &amp; hands over vehicle.</p>
+            <p class="small text-slate-600 mb-0">Admin adds parts &amp; labor bill in ₹ INR, marks payment, and delivers.</p>
           </div>
         </div>
       </div>
@@ -283,37 +282,26 @@
   <!-- Role Portals Overview -->
   <section id="roles" class="py-5">
     <div class="container py-2">
-      <div class="row g-4">
-        <div class="col-md-4">
-          <div class="surface-card p-4 h-100">
-            <h5 class="fw-bold"><i class="bi bi-person-badge text-primary me-2"></i>Vehicle Owner</h5>
-            <ul class="small text-slate-600 ps-3 mb-0">
-              <li>Add &amp; manage multiple vehicles</li>
-              <li>View automated mileage/date service alerts</li>
-              <li>Book service requests &amp; watch live progress</li>
-              <li>Print or download itemized INR receipts</li>
-            </ul>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="surface-card p-4 h-100">
-            <h5 class="fw-bold"><i class="bi bi-tools text-primary me-2"></i>Service Mechanic</h5>
-            <ul class="small text-slate-600 ps-3 mb-0">
-              <li>View assigned job cards in real time</li>
-              <li>Enforce Pending &rarr; In Service &rarr; Completed transitions</li>
-              <li>Log work notes, replaced parts &amp; labor charge</li>
-              <li>Auto-create maintenance logs upon completion</li>
-            </ul>
-          </div>
-        </div>
-        <div class="col-md-4">
+      <div class="row g-4 justify-content-center">
+        <div class="col-md-6">
           <div class="surface-card p-4 h-100">
             <h5 class="fw-bold"><i class="bi bi-shield-lock text-primary me-2"></i>Station Admin</h5>
             <ul class="small text-slate-600 ps-3 mb-0">
-              <li>Monitor workshop KPIs &amp; revenue metrics</li>
-              <li>Assign mechanics to incoming service requests</li>
-              <li>Generate itemized invoices &amp; toggle payment status</li>
-              <li>Mark completed vehicles as Delivered</li>
+              <li>Handle walk-in intake, test-drive notes &amp; repair task lists</li>
+              <li>Assign jobs to mechanics &amp; track workshop status</li>
+              <li>Enter spare parts &amp; labor pricing and generate ₹ INR bills</li>
+              <li>Track Paid/Pending status, print receipts &amp; mark Delivered</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="surface-card p-4 h-100">
+            <h5 class="fw-bold"><i class="bi bi-tools text-primary me-2"></i>Service Mechanic</h5>
+            <ul class="small text-slate-600 ps-3 mb-0">
+              <li>View assigned job cards and inspection/repair tasks in real time</li>
+              <li>Update job status from Pending to In Service and Completed</li>
+              <li>Mark assigned tasks done as work progresses</li>
+              <li>Keep pricing and billing separate under Station Admin</li>
             </ul>
           </div>
         </div>
@@ -323,7 +311,7 @@
 
   <footer class="py-4 bg-white border-top text-center text-slate-500 small">
     <div class="container">
-      AutoCare Ops &mdash; Vehicle Service &amp; Maintenance Management System &bull; Powered by Firebase Web SDK v10 &amp; Bootstrap 5
+      Vehicle Service and Maintenance Management System &bull; HTML5, Bootstrap 5, JavaScript &amp; Cloud Firestore
     </div>
   </footer>
 

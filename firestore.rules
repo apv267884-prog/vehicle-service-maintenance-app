@@ -19,10 +19,6 @@ service cloud.firestore {
         && get(userDocPath()).data.role == role;
     }
 
-    function isOwner() {
-      return hasRole('owner');
-    }
-
     function isMechanic() {
       return hasRole('mechanic');
     }
@@ -35,15 +31,15 @@ service cloud.firestore {
     // 1. users/{uid}
     // -----------------------------------------------------------------------
     match /users/{uid} {
-      // Users can read their own profile; Admins can read all user profiles
+      // Signed-in users can read their own profile; Admins can read all user profiles
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
 
-      // New users create their own profile on registration (or Admin seeds demo users)
+      // New staff users create their own profile on registration (or Admin seeds demo users)
       allow create: if isSignedIn() && (
         (
           request.auth.uid == uid
           && request.resource.data.uid == uid
-          && request.resource.data.role in ['owner', 'mechanic', 'admin']
+          && request.resource.data.role in ['mechanic', 'admin']
         )
         || isAdmin()
       );
@@ -61,27 +57,15 @@ service cloud.firestore {
     // 2. vehicles/{vehicleId}
     // -----------------------------------------------------------------------
     match /vehicles/{vehicleId} {
-      // Owners read their own vehicles; Mechanics & Admins can read vehicle specs
-      allow read: if isSignedIn() && (
-        resource.data.ownerId == request.auth.uid
-        || isMechanic()
-        || isAdmin()
-      );
+      // Mechanics & Admins can read vehicle records
+      allow read: if isSignedIn() && (isMechanic() || isAdmin());
 
-      // Owners create vehicles tied to their UID; Admins can create/seed vehicles
-      allow create: if isSignedIn() && (
-        isAdmin()
-        || (isOwner() && request.resource.data.ownerId == request.auth.uid)
-      );
+      // Admins create or seed walk-in vehicle records
+      allow create: if isSignedIn() && isAdmin();
 
-      // Owners edit own vehicles; Mechanics can only update service-schedule fields on completion
+      // Admins update any vehicle field; Mechanics update only service-schedule fields on completion
       allow update: if isSignedIn() && (
         isAdmin()
-        || (
-          isOwner()
-          && resource.data.ownerId == request.auth.uid
-          && request.resource.data.ownerId == resource.data.ownerId
-        )
         || (
           isMechanic()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -94,42 +78,33 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if isSignedIn() && (
-        isAdmin()
-        || (isOwner() && resource.data.ownerId == request.auth.uid)
-      );
+      allow delete: if isSignedIn() && isAdmin();
     }
 
     // -----------------------------------------------------------------------
     // 3. jobCards/{jobCardId}
     // -----------------------------------------------------------------------
     match /jobCards/{jobCardId} {
-      // Owner reads own jobs, Mechanic reads assigned jobs, Admin reads all
+      // Assigned Mechanic reads assigned jobs; Admin reads all job cards
       allow read: if isSignedIn() && (
-        resource.data.ownerId == request.auth.uid
-        || resource.data.mechanicId == request.auth.uid
+        resource.data.mechanicId == request.auth.uid
         || isAdmin()
       );
 
-      // Owners can create new job cards strictly with initial status "Pending"
-      allow create: if isSignedIn() && (
-        isAdmin()
-        || (
-          isOwner()
-          && request.resource.data.ownerId == request.auth.uid
-          && request.resource.data.status == 'Pending'
-        )
-      );
+      // Station Admin creates walk-in job cards
+      allow create: if isSignedIn() && isAdmin();
 
       // Enforces sequential status progression for Mechanics:
-      // Pending -> In Service -> Completed. Only Admin can assign or mark Delivered.
+      // Pending -> In Service -> Completed, while keeping billing fields untouched.
+      // Only Admin can assign mechanics or mark jobs as Delivered.
       allow update: if isSignedIn() && (
         isAdmin()
         || (
           isMechanic()
           && resource.data.mechanicId == request.auth.uid
           && request.resource.data.mechanicId == resource.data.mechanicId
-          && request.resource.data.ownerId == resource.data.ownerId
+          && request.resource.data.partsUsed == resource.data.partsUsed
+          && request.resource.data.laborCharge == resource.data.laborCharge
           && (
             (resource.data.status == 'Pending' && request.resource.data.status == 'In Service')
             || (resource.data.status == 'In Service' && request.resource.data.status in ['In Service', 'Completed'])
@@ -144,11 +119,7 @@ service cloud.firestore {
     // 4. maintenanceLogs/{logId}
     // -----------------------------------------------------------------------
     match /maintenanceLogs/{logId} {
-      allow read: if isSignedIn() && (
-        resource.data.ownerId == request.auth.uid
-        || isMechanic()
-        || isAdmin()
-      );
+      allow read: if isSignedIn() && (isMechanic() || isAdmin());
 
       // Created automatically when a Mechanic completes a job (or seeded by Admin)
       allow create: if isSignedIn() && (isMechanic() || isAdmin());
@@ -159,13 +130,8 @@ service cloud.firestore {
     // 5. bills/{billId}
     // -----------------------------------------------------------------------
     match /bills/{billId} {
-      // Owners read their own invoices; Admins manage billing & payment status
-      allow read: if isSignedIn() && (
-        resource.data.ownerId == request.auth.uid
-        || isAdmin()
-      );
-
-      allow create, update, delete: if isAdmin();
+      // Station Admin manages billing & payment status
+      allow read, create, update, delete: if isSignedIn() && isAdmin();
     }
   }
 }

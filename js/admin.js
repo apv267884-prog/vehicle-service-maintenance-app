@@ -1,7 +1,8 @@
 /**
  * js/admin.js
  * ---------------------------------------------------------------------------
- * Station Admin / Service Manager Dashboard Logic (Walk-In Operations):
+ * Station Admin Dashboard Logic for Vehicle Service and Maintenance Management
+ * System (Walk-In Operations):
  * - Protected by RBAC (only role === "admin" may access)
  * - Real-time `onSnapshot` listeners for jobCards, bills, vehicles, and users
  * - Direct walk-in Job Card intake + Vehicle registration/update via writeBatch
@@ -9,7 +10,7 @@
  * - Itemized INR invoice generation from Completed job cards (`bills`)
  * - Payment status toggle (`Pending` <-> `Paid`)
  * - Final delivery approval (`Completed` -> `Delivered` after billing)
- * - Optional Demo Data Seeding helper for viva / demonstration
+ * - Optional Demo Data Seeding helper for demonstration
  */
 
 import {
@@ -93,7 +94,7 @@ function startRealtimeListeners() {
     (snap) => {
       allBills = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       allBills.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-      renderJobCardsTable(); // Re-render so "Generate Invoice" vs "Mark Delivered" stays accurate
+      renderJobCardsTable();
       renderBillsTable();
       updateAdminKpis();
     },
@@ -200,16 +201,17 @@ function renderJobCardsTable() {
 
   tbody.innerHTML = filtered
     .map((job) => {
+      const cardId = job.jobCardId || job.id;
       const parts = Array.isArray(job.partsUsed) ? job.partsUsed : [];
       const partsCost = parts.reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
       const totalEst = partsCost + (Number(job.laborCharge) || 0);
-      const existingBill = allBills.find((b) => b.jobCardId === job.jobCardId);
+      const existingBill = allBills.find((b) => b.jobCardId === cardId);
       const customerName = getCustomerLabel(job);
 
       let actionsHtml = "";
       if (job.status === "Pending") {
         actionsHtml = `
-          <button class="btn btn-primary btn-sm assign-mech-btn" data-id="${escapeHtml(job.jobCardId)}">
+          <button class="btn btn-primary btn-sm assign-mech-btn" data-id="${escapeHtml(cardId)}">
             <i class="bi bi-person-check me-1"></i> ${job.mechanicId ? "Reassign" : "Assign Mechanic"}
           </button>`;
       } else if (job.status === "In Service") {
@@ -218,7 +220,7 @@ function renderJobCardsTable() {
         if (!existingBill) {
           actionsHtml = `
             <button class="btn btn-success btn-sm generate-bill-btn" data-id="${escapeHtml(
-              job.jobCardId
+              cardId
             )}">
               <i class="bi bi-receipt me-1"></i> Generate Invoice
             </button>`;
@@ -231,7 +233,7 @@ function renderJobCardsTable() {
                 Invoice
               </button>
               <button class="btn btn-dark btn-sm mark-delivered-btn" data-id="${escapeHtml(
-                job.jobCardId
+                cardId
               )}">
                 <i class="bi bi-check2-all me-1"></i> Mark Delivered
               </button>
@@ -259,10 +261,17 @@ function renderJobCardsTable() {
               }
             </div>
           </td>
-          <td style="max-width: 260px;">
+          <td style="max-width: 280px;">
             <div class="small fw-medium text-truncate" title="${escapeHtml(job.complaint)}">${escapeHtml(
         job.complaint
       )}</div>
+            ${
+              job.testDriveNotes
+                ? `<div class="small text-slate-600 text-truncate" title="${escapeHtml(
+                    job.testDriveNotes
+                  )}">Test drive: ${escapeHtml(job.testDriveNotes)}</div>`
+                : ""
+            }
             <div class="small text-slate-500">${formatMileage(job.currentMileage)}</div>
           </td>
           <td>
@@ -402,12 +411,12 @@ function renderVehiclesTable() {
 }
 
 /**
- * Renders the Users & Staff directory from Firestore `users`.
+ * Renders the Staff directory from Firestore `users`.
  */
 function renderUsersTable() {
   const tbody = document.getElementById("admin-users-tbody");
   if (allUsers.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-slate-500 py-4">No user records found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-slate-500 py-4">No staff records found.</td></tr>`;
     return;
   }
 
@@ -438,7 +447,7 @@ function renderUsersTable() {
  * Opens Assign Mechanic modal populated with users where role == "mechanic".
  */
 function openAssignMechanicModal(jobCardId) {
-  const job = allJobCards.find((j) => j.jobCardId === jobCardId);
+  const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
   if (!job) return;
 
   const mechanics = getAvailableMechanics();
@@ -461,7 +470,7 @@ function openAssignMechanicModal(jobCardId) {
     if (job.mechanicId) select.value = job.mechanicId;
   }
 
-  document.getElementById("assign-jobcard-id").value = job.jobCardId;
+  document.getElementById("assign-jobcard-id").value = job.jobCardId || job.id;
   document.getElementById("assign-job-summary").innerHTML = `
     <div><strong>Vehicle:</strong> ${escapeHtml(job.regNumber)} — ${escapeHtml(job.makeModel)}</div>
     <div><strong>Customer:</strong> ${escapeHtml(getCustomerLabel(job))}</div>
@@ -472,31 +481,94 @@ function openAssignMechanicModal(jobCardId) {
 }
 
 /**
+ * Renders editable spare part rows inside the Generate Invoice modal.
+ */
+function renderBillPartRows() {
+  const container = document.getElementById("bill-parts-container");
+  if (!container) return;
+
+  if (pendingBillItems.length === 0) {
+    container.innerHTML = `<div class="text-slate-500 small">No spare parts added. Click "Add Part" to include parts.</div>`;
+    updateBillGrandTotalPreview();
+    return;
+  }
+
+  container.innerHTML = pendingBillItems
+    .map(
+      (item, idx) => `
+      <div class="row g-2 align-items-center bill-part-row" data-index="${idx}">
+        <div class="col-7">
+          <input type="text" class="form-control form-control-sm bill-part-desc" placeholder="Part name" value="${escapeHtml(
+            item.description
+          )}" />
+        </div>
+        <div class="col-4">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">₹</span>
+            <input type="number" class="form-control bill-part-amount" min="0" step="1" value="${escapeHtml(
+              item.amount
+            )}" />
+          </div>
+        </div>
+        <div class="col-1 text-end">
+          <button type="button" class="btn btn-outline-danger btn-sm remove-bill-part-btn" title="Remove item">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </div>`
+    )
+    .join("");
+
+  container.querySelectorAll(".bill-part-desc").forEach((input, idx) => {
+    input.addEventListener("input", () => {
+      pendingBillItems[idx].description = input.value;
+    });
+  });
+
+  container.querySelectorAll(".bill-part-amount").forEach((input, idx) => {
+    input.addEventListener("input", () => {
+      pendingBillItems[idx].amount = Number(input.value) || 0;
+      updateBillGrandTotalPreview();
+    });
+  });
+
+  container.querySelectorAll(".remove-bill-part-btn").forEach((btn, idx) => {
+    btn.addEventListener("click", () => {
+      pendingBillItems.splice(idx, 1);
+      renderBillPartRows();
+    });
+  });
+
+  updateBillGrandTotalPreview();
+}
+
+/**
  * Opens Generate Itemized Invoice modal from a Completed job card.
  */
 function openGenerateBillModal(jobCardId) {
-  const job = allJobCards.find((j) => j.jobCardId === jobCardId);
+  const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
   if (!job || job.status !== "Completed") {
     showToast("Invoices can only be generated for Completed job cards.", "warning");
     return;
   }
 
-  const alreadyBilled = allBills.some((b) => b.jobCardId === job.jobCardId);
+  const cardId = job.jobCardId || job.id;
+  const alreadyBilled = allBills.some((b) => b.jobCardId === cardId);
   if (alreadyBilled) {
     showToast("An invoice has already been generated for this job card.", "info");
     return;
   }
 
-  document.getElementById("bill-jobcard-id").value = job.jobCardId;
+  document.getElementById("bill-jobcard-id").value = cardId;
   document.getElementById("bill-job-meta").innerHTML = `
     <div class="d-flex flex-wrap justify-content-between gap-2">
       <div><strong>Vehicle:</strong> ${escapeHtml(job.regNumber)} (${escapeHtml(job.makeModel)})</div>
       <div><strong>Customer:</strong> ${escapeHtml(getCustomerLabel(job))}</div>
-      <div><strong>Mechanic:</strong> ${escapeHtml(job.mechanicName)}</div>
+      <div><strong>Mechanic:</strong> ${escapeHtml(job.mechanicName || "—")}</div>
     </div>
     ${
       job.mechanicNotes
-        ? `<div class="mt-2 pt-2 border-top"><strong>Service Summary:</strong> ${escapeHtml(
+        ? `<div class="mt-2 pt-2 border-top"><strong>Mechanic Work Notes:</strong> ${escapeHtml(
             job.mechanicNotes
           )}</div>`
         : ""
@@ -505,24 +577,11 @@ function openGenerateBillModal(jobCardId) {
 
   const parts = Array.isArray(job.partsUsed) ? job.partsUsed : [];
   pendingBillItems = parts.map((p) => ({
-    description: p.name || "Spare Part",
-    amount: Number(p.cost) || 0
+    description: p.name || p.description || "Spare Part",
+    amount: Number(p.cost ?? p.amount) || 0
   }));
 
-  const previewBody = document.getElementById("bill-items-preview");
-  previewBody.innerHTML =
-    pendingBillItems.length > 0
-      ? pendingBillItems
-          .map(
-            (item) => `
-          <tr>
-            <td>${escapeHtml(item.description)}</td>
-            <td class="text-end">${formatINR(item.amount)}</td>
-          </tr>`
-          )
-          .join("")
-      : `<tr><td colspan="2" class="text-center text-muted small">No replaced parts logged</td></tr>`;
-
+  renderBillPartRows();
   document.getElementById("bill-labor-input").value = Number(job.laborCharge) || 0;
   document.getElementById("bill-payment-status").value = "Pending";
   updateBillGrandTotalPreview();
@@ -539,7 +598,7 @@ function updateBillGrandTotalPreview() {
  * Transitions a `Completed` job card to `Delivered` ONLY after billing exists.
  */
 async function markJobDelivered(jobCardId, buttonEl) {
-  const job = allJobCards.find((j) => j.jobCardId === jobCardId);
+  const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
   const hasBill = allBills.some((b) => b.jobCardId === jobCardId);
 
   if (!job || job.status !== "Completed") {
@@ -570,16 +629,16 @@ async function markJobDelivered(jobCardId, buttonEl) {
 function openReceiptPreview(billId) {
   const bill = allBills.find((b) => b.billId === billId);
   if (!bill) return;
-  const linkedJob = allJobCards.find((j) => j.jobCardId === bill.jobCardId) || null;
+  const linkedJob = allJobCards.find((j) => (j.jobCardId || j.id) === bill.jobCardId) || null;
   activeReceiptContext = { bill, jobCard: linkedJob };
   document.getElementById("receipt-modal-body").innerHTML = buildReceiptHtml(bill, linkedJob);
   receiptModal.show();
 }
 
 /**
- * Optional Demo Data Seeding Helper for viva/presentation:
+ * Optional Demo Data Seeding Helper for demonstration:
  * Seeds walk-in sample vehicles, jobCards across statuses, and a maintenanceLog
- * using a Firestore writeBatch without creating an owner user account.
+ * using a Firestore writeBatch with safe defaults.
  */
 async function seedDemoData() {
   const btn = document.getElementById("seed-demo-btn");
@@ -598,7 +657,7 @@ async function seedDemoData() {
       batch.set(doc(db, "users", demoMechId), {
         uid: demoMechId,
         name: demoMechName,
-        email: "vikram.demo@autocare.local",
+        email: "vikram.demo@servicecenter.local",
         phone: "9820044556",
         role: "mechanic",
         createdAt: serverTimestamp()
@@ -609,10 +668,11 @@ async function seedDemoData() {
     const veh1Schedule = calculateNextService("2026-06-01", 30000);
     batch.set(veh1Ref, {
       vehicleId: veh1Ref.id,
+      ownerId: null,
       customerName: "Rohan Deshmukh (Walk-In)",
       customerPhone: "9820011223",
       ownerName: "Rohan Deshmukh (Walk-In)",
-      regNumber: "MH-12-AB-1234",
+      regNumber: "MH-06-AB-1234",
       makeModel: "Hyundai Creta SX (2023)",
       vehicleType: "SUV / MUV",
       currentMileage: 34750,
@@ -625,10 +685,11 @@ async function seedDemoData() {
     const veh2Schedule = calculateNextService(today, 22400);
     batch.set(veh2Ref, {
       vehicleId: veh2Ref.id,
+      ownerId: null,
       customerName: "Ananya Kulkarni (Walk-In)",
       customerPhone: "9820033445",
       ownerName: "Ananya Kulkarni (Walk-In)",
-      regNumber: "KA-01-MG-5678",
+      regNumber: "MH-06-CD-5678",
       makeModel: "Maruti Suzuki Swift ZXi",
       vehicleType: "Car / Sedan",
       currentMileage: 22400,
@@ -641,7 +702,8 @@ async function seedDemoData() {
     batch.set(job1Ref, {
       jobCardId: job1Ref.id,
       vehicleId: veh1Ref.id,
-      regNumber: "MH-12-AB-1234",
+      ownerId: null,
+      regNumber: "MH-06-AB-1234",
       makeModel: "Hyundai Creta SX (2023)",
       customerName: "Rohan Deshmukh (Walk-In)",
       customerPhone: "9820011223",
@@ -649,6 +711,11 @@ async function seedDemoData() {
       mechanicId: "",
       mechanicName: "Unassigned",
       complaint: "35,000 km periodic service + front brake pad squeaking check",
+      testDriveNotes: "Light front brake noise during low-speed stop.",
+      tasks: [
+        { title: "Inspect front & rear brake pads", completed: false },
+        { title: "Check engine oil & filter condition", completed: false }
+      ],
       currentMileage: 34750,
       status: "Pending",
       mechanicNotes: "",
@@ -663,7 +730,8 @@ async function seedDemoData() {
     batch.set(job2Ref, {
       jobCardId: job2Ref.id,
       vehicleId: veh2Ref.id,
-      regNumber: "KA-01-MG-5678",
+      ownerId: null,
+      regNumber: "MH-06-CD-5678",
       makeModel: "Maruti Suzuki Swift ZXi",
       customerName: "Ananya Kulkarni (Walk-In)",
       customerPhone: "9820033445",
@@ -671,9 +739,14 @@ async function seedDemoData() {
       mechanicId: demoMechId,
       mechanicName: demoMechName,
       complaint: "Annual engine oil change, AC filter cleaning, and wheel alignment",
+      testDriveNotes: "Steering pulls slightly left at 60 km/h.",
+      tasks: [
+        { title: "Replace engine oil & oil filter", completed: true },
+        { title: "Clean cabin AC filter & align wheels", completed: true }
+      ],
       currentMileage: 22400,
       status: "Completed",
-      mechanicNotes: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and balanced all 4 wheels.",
+      mechanicNotes: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and aligned wheels.",
       partsUsed: [
         { name: "5W-30 Fully Synthetic Engine Oil (4L)", cost: 2450 },
         { name: "OEM Oil Filter", cost: 420 },
@@ -689,9 +762,10 @@ async function seedDemoData() {
     batch.set(logRef, {
       logId: logRef.id,
       vehicleId: veh2Ref.id,
-      regNumber: "KA-01-MG-5678",
+      ownerId: null,
+      regNumber: "MH-06-CD-5678",
       jobCardId: job2Ref.id,
-      serviceSummary: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and balanced all 4 wheels.",
+      serviceSummary: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and aligned wheels.",
       serviceDate: today,
       mileageAtService: 22400,
       nextDueMileage: veh2Schedule.nextServiceDueMileage,
@@ -699,7 +773,7 @@ async function seedDemoData() {
     });
 
     await batch.commit();
-    showToast("Demo data seeded! Check Job Cards, Vehicles, and Users tabs.", "success");
+    showToast("Demo data seeded! Check Job Cards, Vehicles, and Staff tabs.", "success");
   } catch (err) {
     showToast("Demo seeding failed: " + err.message, "danger");
   } finally {
@@ -726,6 +800,13 @@ function bindEventHandlers() {
       const vehicleType = document.getElementById("job-vehicle-type").value;
       const currentMileage = Number(document.getElementById("job-mileage").value) || 0;
       const complaint = document.getElementById("job-complaint").value.trim();
+      const testDriveNotes = document.getElementById("job-test-drive-notes")?.value.trim() || "";
+      const rawTasks = document.getElementById("job-tasks-input")?.value || "";
+      const tasks = rawTasks
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((title) => ({ title, completed: false }));
       const mechanicUid = document.getElementById("job-mechanic-select").value;
 
       if (!customerName || !regNumber || !makeModel || !complaint) {
@@ -742,7 +823,10 @@ function bindEventHandlers() {
 
       const batch = writeBatch(db);
       const today = todayISO();
-      const vehicleId = existingVehicle?.vehicleId || existingVehicle?.id || regNumber.replace(/[^A-Z0-9]/g, "_");
+      const vehicleId =
+        existingVehicle?.vehicleId ||
+        existingVehicle?.id ||
+        regNumber.replace(/[^A-Z0-9]/g, "_");
       const vehicleRef = doc(db, "vehicles", vehicleId);
 
       const schedule = calculateNextService(
@@ -754,6 +838,7 @@ function bindEventHandlers() {
         vehicleRef,
         {
           vehicleId,
+          ownerId: existingVehicle?.ownerId ?? null,
           customerName,
           customerPhone,
           ownerName: customerName,
@@ -773,6 +858,7 @@ function bindEventHandlers() {
       batch.set(jobCardRef, {
         jobCardId: jobCardRef.id,
         vehicleId,
+        ownerId: existingVehicle?.ownerId ?? null,
         regNumber,
         makeModel,
         customerName,
@@ -781,6 +867,8 @@ function bindEventHandlers() {
         mechanicId: mechanic ? mechanic.uid : "",
         mechanicName: mechanic ? mechanic.name : "Unassigned",
         complaint,
+        testDriveNotes,
+        tasks,
         currentMileage,
         status: mechanic ? "In Service" : "Pending",
         mechanicNotes: "",
@@ -847,6 +935,12 @@ function bindEventHandlers() {
     }
   });
 
+  // Add spare part row inside Generate Invoice modal
+  document.getElementById("add-bill-part-btn")?.addEventListener("click", () => {
+    pendingBillItems.push({ description: "", amount: 0 });
+    renderBillPartRows();
+  });
+
   // Live grand total update when Admin edits labor charge in Invoice modal
   document.getElementById("bill-labor-input").addEventListener("input", updateBillGrandTotalPreview);
 
@@ -860,23 +954,31 @@ function bindEventHandlers() {
       const jobCardId = document.getElementById("bill-jobcard-id").value;
       const laborCharge = Number(document.getElementById("bill-labor-input").value) || 0;
       const paymentStatus = document.getElementById("bill-payment-status").value;
-      const job = allJobCards.find((j) => j.jobCardId === jobCardId);
+      const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
 
       if (!job) throw new Error("Job card not found.");
 
-      const partsSubtotal = pendingBillItems.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+      const cleanItems = pendingBillItems
+        .map((item) => ({
+          description: (item.description || "").trim(),
+          amount: Number(item.amount) || 0
+        }))
+        .filter((item) => item.description || item.amount > 0);
+
+      const partsSubtotal = cleanItems.reduce((sum, i) => sum + i.amount, 0);
       const totalAmount = partsSubtotal + laborCharge;
 
       const newBillRef = doc(collection(db, "bills"));
       await setDoc(newBillRef, {
         billId: newBillRef.id,
-        jobCardId: job.jobCardId,
-        vehicleId: job.vehicleId,
-        regNumber: job.regNumber,
+        jobCardId: job.jobCardId || job.id,
+        vehicleId: job.vehicleId || null,
+        ownerId: job.ownerId ?? null,
+        regNumber: job.regNumber || "",
         customerName: getCustomerLabel(job),
         customerPhone: job.customerPhone || "",
         ownerName: getCustomerLabel(job),
-        items: pendingBillItems,
+        items: cleanItems,
         laborCharge,
         totalAmount,
         paymentStatus,
@@ -896,13 +998,14 @@ function bindEventHandlers() {
   document.getElementById("seed-demo-btn").addEventListener("click", seedDemoData);
 
   // Receipt Print & Download Actions
-  document.getElementById("print-receipt-btn").addEventListener("click", () => {
+  document.getElementById("print-receipt-btn")?.addEventListener("click", () => {
     printCurrentReceipt();
   });
 
-  document.getElementById("download-receipt-btn").addEventListener("click", () => {
-    if (!activeReceiptContext) return;
-    downloadReceiptFile(activeReceiptContext.bill, activeReceiptContext.jobCard);
+  document.getElementById("download-receipt-btn")?.addEventListener("click", () => {
+    if (activeReceiptContext) {
+      downloadReceiptFile(activeReceiptContext.bill, activeReceiptContext.jobCard);
+    }
   });
 }
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mechanic Dashboard — AutoCare Ops</title>
+  <title>Mechanic Dashboard — Vehicle Service and Maintenance Management System</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,7 +24,7 @@
     <div class="container-fluid px-3 px-lg-4 py-1">
       <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="#">
         <span class="brand-mark"><i class="bi bi-tools"></i></span>
-        <span>AutoCare <span class="text-primary">Mechanic</span></span>
+        <span>Service Mechanic <span class="text-primary">Workspace</span></span>
       </a>
 
       <div class="d-flex align-items-center gap-3">
@@ -48,7 +48,7 @@
       <div>
         <h3 class="fw-bold mb-1">Assigned Service Job Cards</h3>
         <p class="text-slate-500 small mb-0">
-          Sequential progression enforced: <strong>Pending &rarr; In Service &rarr; Completed</strong>. Completing a job automatically updates vehicle maintenance history.
+          Update assigned repair tasks and job status across <strong>Pending &rarr; In Service &rarr; Completed</strong>. Pricing and billing are handled by the Station Admin.
         </p>
       </div>
     </div>
@@ -113,13 +113,13 @@
     </div>
   </main>
 
-  <!-- Work Log, Replaced Parts & Completion Modal -->
+  <!-- Repair Task Checklist & Work Notes Modal -->
   <div class="modal fade" id="workLogModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content border-0 shadow">
         <div class="modal-header">
           <div>
-            <h5 class="modal-title fw-bold mb-0">Service Work Log &amp; Parts</h5>
+            <h5 class="modal-title fw-bold mb-0">Repair Tasks &amp; Work Notes</h5>
             <small class="text-slate-500" id="worklog-subtitle"></small>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -129,35 +129,19 @@
             <input type="hidden" id="worklog-jobcard-id" />
 
             <div class="p-3 rounded-3 bg-light border mb-3 small">
-              <strong>Customer Complaint:</strong> <span id="worklog-complaint-text"></span>
+              <strong>Reported Work / Complaint:</strong> <span id="worklog-complaint-text"></span>
             </div>
 
             <div class="mb-3">
-              <label for="worklog-notes" class="form-label small fw-semibold">Mechanic Work Notes / Service Summary</label>
-              <textarea class="form-control" id="worklog-notes" rows="3" placeholder="e.g., Replaced synthetic engine oil, oil filter, and front brake pads; inspected suspension." required></textarea>
+              <label class="form-label small fw-semibold">Assigned Repair Tasks</label>
+              <div id="worklog-tasks-container" class="border rounded-3 p-3 bg-light small">
+                No specific task checklist items listed.
+              </div>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <label class="form-label small fw-semibold mb-0">Replaced Spare Parts (INR)</label>
-              <button type="button" class="btn btn-outline-primary btn-sm" id="add-part-row-btn">
-                <i class="bi bi-plus-lg me-1"></i> Add Part
-              </button>
-            </div>
-
-            <div id="parts-rows-container" class="d-flex flex-column gap-2 mb-3"></div>
-
-            <div class="row g-3 align-items-center border-top pt-3">
-              <div class="col-sm-6">
-                <label for="worklog-labor" class="form-label small fw-semibold">Labor Charge (INR)</label>
-                <div class="input-group">
-                  <span class="input-group-text">₹</span>
-                  <input type="number" class="form-control" id="worklog-labor" min="0" step="1" value="0" required />
-                </div>
-              </div>
-              <div class="col-sm-6 text-sm-end">
-                <div class="text-slate-500 small">Estimated Parts + Labor</div>
-                <div class="fs-4 fw-bold text-primary" id="worklog-total-preview">₹0.00</div>
-              </div>
+            <div class="mb-2">
+              <label for="worklog-notes" class="form-label small fw-semibold">Mechanic Work Notes</label>
+              <textarea class="form-control" id="worklog-notes" rows="4" placeholder="Write what checks or repairs were carried out on the vehicle." required></textarea>
             </div>
           </div>
 

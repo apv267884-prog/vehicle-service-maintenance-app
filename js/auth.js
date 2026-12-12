@@ -3,7 +3,7 @@
  * ---------------------------------------------------------------------------
  * Handles Firebase Authentication (Sign Up, Login, Logout), Firestore user
  * profile creation (`users/{uid}`), session state listening, and Role-Based
- * Access Control (RBAC) route protection across dashboards.
+ * Access Control (RBAC) route protection across workshop dashboards.
  */
 
 import {
@@ -22,9 +22,8 @@ import {
 import { auth, db, isFirebaseConfigured } from "./firebase-config.js";
 import { escapeHtml, showToast } from "./utils.js";
 
-// Maps each user role to its dedicated dashboard page
+// Maps each supported workshop role to its dedicated dashboard page
 export const ROLE_DASHBOARDS = {
-  owner: "owner-dashboard.html",
   mechanic: "mechanic-dashboard.html",
   admin: "admin-dashboard.html"
 };
@@ -61,12 +60,12 @@ export async function fetchUserProfile(uid) {
 }
 
 /**
- * Registers a new user in Firebase Auth and creates their `users/{uid}` profile
+ * Registers a new staff user in Firebase Auth and creates their `users/{uid}` profile
  * document in Cloud Firestore, then redirects to their role dashboard.
  */
 export async function registerUser({ name, email, phone, password, role }) {
   if (!ROLE_DASHBOARDS[role]) {
-    throw new Error("Please select a valid role (Owner, Mechanic, or Admin).");
+    throw new Error("Please select a valid role (Service Mechanic or Station Admin).");
   }
 
   isAuthTransactionActive = true;
@@ -233,8 +232,8 @@ export function initLandingPageAuth() {
 }
 
 /**
- * Route guard for dashboard pages (`owner-dashboard.html`, `mechanic-dashboard.html`,
- * `admin-dashboard.html`). Ensures:
+ * Route guard for dashboard pages (`mechanic-dashboard.html`, `admin-dashboard.html`).
+ * Ensures:
  * 1. A user is authenticated (otherwise redirects to index.html)
  * 2. Their Firestore role matches `expectedRole` (otherwise redirects to their own dashboard)
  * 3. Navbar user badge & logout button are wired up cleanly
@@ -280,7 +279,6 @@ export function protectDashboardPage(expectedRole) {
         if (emailEl) emailEl.textContent = userProfile.email || user.email || "";
         if (roleBadgeEl) {
           const roleLabels = {
-            owner: "Vehicle Owner",
             mechanic: "Service Mechanic",
             admin: "Station Admin"
           };

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Dashboard — AutoCare Ops</title>
+  <title>Admin Dashboard — Vehicle Service and Maintenance Management System</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -16,7 +16,7 @@
   <!-- Auth Verification Loading Overlay -->
   <div id="auth-loading-overlay">
     <div class="spinner-border text-primary" role="status"></div>
-    <p class="text-slate-600 small fw-medium mb-0">Verifying Admin session...</p>
+    <p class="text-slate-600 small fw-medium mb-0">Verifying Station Admin session...</p>
   </div>
 
   <!-- Top Navbar -->
@@ -24,11 +24,11 @@
     <div class="container-fluid px-3 px-lg-4 py-1">
       <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="#">
         <span class="brand-mark"><i class="bi bi-speedometer2"></i></span>
-        <span>AutoCare <span class="text-primary">Admin</span></span>
+        <span>Station <span class="text-primary">Admin</span></span>
       </a>
 
       <div class="d-flex align-items-center gap-2 gap-sm-3">
-        <button id="seed-demo-btn" class="btn btn-outline-primary btn-sm" title="Populate sample vehicles, job cards, maintenance logs, and bills for viva/demo">
+        <button id="seed-demo-btn" class="btn btn-outline-primary btn-sm" title="Populate sample vehicles, job cards, maintenance logs, and bills for demo">
           <i class="bi bi-database-add me-1"></i> <span class="d-none d-md-inline">Seed Demo Data</span>
         </button>
         <div class="text-end d-none d-sm-block">
@@ -50,7 +50,7 @@
     <div class="mb-4">
       <h3 class="fw-bold mb-1">Service Station Operations</h3>
       <p class="text-slate-500 small mb-0">
-        Log walk-in vehicles, assign mechanics, generate itemized INR invoices, manage payments, and oversee fleet records.
+        Log walk-in vehicles, record test-drive notes and repair tasks, assign mechanics, generate itemized INR invoices, and confirm delivery.
       </p>
     </div>
 
@@ -113,7 +113,7 @@
       </li>
       <li class="nav-item">
         <button class="nav-link" data-bs-toggle="pill" data-bs-target="#admin-tab-users" type="button">
-          <i class="bi bi-people me-1"></i> Users &amp; Staff
+          <i class="bi bi-people me-1"></i> Staff Accounts
         </button>
       </li>
     </ul>
@@ -130,7 +130,7 @@
             <button class="btn btn-outline-secondary btn-sm" data-filter="Delivered">Delivered</button>
           </div>
           <button id="open-new-jobcard-btn" class="btn btn-primary btn-sm fw-semibold" type="button">
-            <i class="bi bi-plus-lg me-1"></i> New Job Card
+            <i class="bi bi-plus-lg me-1"></i> New Walk-In Job Card
           </button>
         </div>
 
@@ -140,7 +140,7 @@
               <thead>
                 <tr>
                   <th>Vehicle &amp; Customer</th>
-                  <th>Complaint &amp; Mileage</th>
+                  <th>Complaint, Notes &amp; Mileage</th>
                   <th>Assigned Mechanic</th>
                   <th>Parts &amp; Labor</th>
                   <th>Status</th>
@@ -202,7 +202,7 @@
         </div>
       </div>
 
-      <!-- Users & Staff Tab -->
+      <!-- Staff Accounts Tab -->
       <div class="tab-pane fade" id="admin-tab-users">
         <div class="surface-card overflow-hidden">
           <div class="table-responsive">
@@ -217,7 +217,7 @@
                 </tr>
               </thead>
               <tbody id="admin-users-tbody">
-                <tr><td colspan="5" class="text-center text-slate-500 py-4">Loading user records...</td></tr>
+                <tr><td colspan="5" class="text-center text-slate-500 py-4">Loading staff records...</td></tr>
               </tbody>
             </table>
           </div>
@@ -248,7 +248,7 @@
 
               <div class="col-sm-4">
                 <label for="job-reg-number" class="form-label small fw-semibold">Registration Number</label>
-                <input type="text" class="form-control text-uppercase mono-code" id="job-reg-number" placeholder="MH-12-AB-1234" required />
+                <input type="text" class="form-control text-uppercase mono-code" id="job-reg-number" placeholder="MH-06-AB-1234" required />
               </div>
               <div class="col-sm-5">
                 <label for="job-make-model" class="form-label small fw-semibold">Make &amp; Model</label>
@@ -278,7 +278,16 @@
 
               <div class="col-12">
                 <label for="job-complaint" class="form-label small fw-semibold">Service Request / Reported Complaint</label>
-                <textarea class="form-control" id="job-complaint" rows="3" placeholder="Describe periodic service, noise, brake check, oil change, etc." required></textarea>
+                <textarea class="form-control" id="job-complaint" rows="2" placeholder="Describe periodic service, noise, brake check, oil change, etc." required></textarea>
+              </div>
+
+              <div class="col-md-6">
+                <label for="job-test-drive-notes" class="form-label small fw-semibold">Test-Drive Notes (Optional)</label>
+                <textarea class="form-control" id="job-test-drive-notes" rows="2" placeholder="e.g., Slight front brake judder during test drive"></textarea>
+              </div>
+              <div class="col-md-6">
+                <label for="job-tasks-input" class="form-label small fw-semibold">Repair Tasks (One per line)</label>
+                <textarea class="form-control" id="job-tasks-input" rows="2" placeholder="Check front brake pads&#10;Engine oil &amp; filter change"></textarea>
               </div>
             </div>
           </div>
@@ -332,23 +341,19 @@
             <input type="hidden" id="bill-jobcard-id" />
             <div class="p-3 rounded-3 bg-light border mb-3 small" id="bill-job-meta"></div>
 
-            <h6 class="fw-semibold small text-uppercase text-slate-500 mb-2">Parts &amp; Line Items</h6>
-            <div class="table-responsive mb-3">
-              <table class="table table-sm table-bordered mb-0">
-                <thead class="table-light">
-                  <tr>
-                    <th>Description</th>
-                    <th class="text-end" style="width: 150px;">Amount (₹)</th>
-                  </tr>
-                </thead>
-                <tbody id="bill-items-preview"></tbody>
-              </table>
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h6 class="fw-semibold small text-uppercase text-slate-500 mb-0">Spare Parts Line Items (₹)</h6>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="add-bill-part-btn">
+                <i class="bi bi-plus-lg me-1"></i> Add Part
+              </button>
             </div>
 
-            <div class="row g-3 align-items-center">
+            <div id="bill-parts-container" class="d-flex flex-column gap-2 mb-3"></div>
+
+            <div class="row g-3 align-items-center border-top pt-3">
               <div class="col-sm-4">
                 <label for="bill-labor-input" class="form-label small fw-semibold">Labor Charge (₹)</label>
-                <input type="number" class="form-control" id="bill-labor-input" min="0" step="1" required />
+                <input type="number" class="form-control" id="bill-labor-input" min="0" step="1" value="0" required />
               </div>
               <div class="col-sm-4">
                 <label for="bill-payment-status" class="form-label small fw-semibold">Initial Payment Status</label>

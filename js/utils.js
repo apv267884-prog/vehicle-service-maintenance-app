@@ -1,9 +1,9 @@
 /**
  * js/utils.js
  * ---------------------------------------------------------------------------
- * Shared helper functions for formatting, XSS-safe rendering, automated
- * maintenance due calculations, status badges, Bootstrap toasts, and receipt
- * rendering/printing/downloading.
+ * Shared helper functions for Vehicle Service and Maintenance Management
+ * System: formatting, XSS-safe rendering, maintenance due calculations,
+ * status badges, Bootstrap toasts, and receipt rendering/printing/downloading.
  */
 
 /**
@@ -65,7 +65,6 @@ export function addMonthsISO(dateStr, months = 6) {
   const targetYear = year + Math.floor(targetMonthIndex / 12);
   const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
 
-  // Last day of the target month
   const maxDayInMonth = new Date(targetYear, normalizedMonth + 1, 0).getDate();
   const clampedDay = Math.min(day, maxDayInMonth);
 
@@ -93,7 +92,6 @@ export function formatDisplayDate(value) {
   if (!value) return "—";
   let dateObj;
   if (typeof value === "string") {
-    // Parse YYYY-MM-DD cleanly in local calendar context
     const parts = value.split("-");
     if (parts.length === 3 && value.length === 10) {
       dateObj = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
@@ -128,7 +126,7 @@ export function getMaintenanceReminder(vehicle) {
   const dueKm = Number(vehicle.nextServiceDueMileage) || 0;
   const remainingKm = dueKm - currentKm;
 
-  let mileageLevel = 0; // 0 = Up to Date, 1 = Due Soon, 2 = Overdue
+  let mileageLevel = 0;
   let mileageMsg = "";
 
   if (dueKm > 0) {
@@ -197,7 +195,7 @@ export function getMaintenanceReminder(vehicle) {
 }
 
 /**
- * Returns HTML for a Job Card status badge following exact color requirements:
+ * Returns HTML for a Job Card status badge:
  * Pending = warning, In Service = info, Completed = success, Delivered = secondary.
  */
 export function getJobStatusBadge(status) {
@@ -285,13 +283,14 @@ export function showToast(message, variant = "primary") {
 
 /**
  * Builds the HTML markup for an itemized service invoice/receipt.
- * Reused across Owner Dashboard (view/print/download) and Admin Dashboard.
  */
 export function buildReceiptHtml(bill, jobCard = null) {
   const items = Array.isArray(bill.items) ? bill.items : [];
   const partsSubtotal = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
   const labor = Number(bill.laborCharge) || 0;
   const total = Number(bill.totalAmount) || partsSubtotal + labor;
+  const customerName = bill.customerName || bill.ownerName || "Walk-In Customer";
+  const customerPhone = bill.customerPhone || jobCard?.customerPhone || "";
 
   const itemRows =
     items.length > 0
@@ -314,8 +313,8 @@ export function buildReceiptHtml(bill, jobCard = null) {
     <div class="receipt-box">
       <div class="receipt-header d-flex flex-wrap justify-content-between align-items-start gap-3">
         <div>
-          <h4 class="fw-bold mb-1">AutoCare Service Center</h4>
-          <p class="text-slate-500 small mb-0">Official Itemized Service Invoice &amp; Maintenance Receipt</p>
+          <h4 class="fw-bold mb-1">Vehicle Service and Maintenance Management System</h4>
+          <p class="text-slate-500 small mb-0">Itemized Service Invoice &amp; Maintenance Receipt</p>
         </div>
         <div class="text-md-end">
           <div class="mono-code fw-bold">Invoice #${escapeHtml(bill.billId)}</div>
@@ -327,8 +326,12 @@ export function buildReceiptHtml(bill, jobCard = null) {
       <div class="row g-3 mb-4 small">
         <div class="col-sm-6">
           <div class="text-slate-500 text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;">Customer Details</div>
-          <div class="fw-semibold fs-6">${escapeHtml(bill.ownerName || "Vehicle Owner")}</div>
-          <div class="text-slate-600">Owner ID: <span class="mono-code">${escapeHtml(bill.ownerId || "—")}</span></div>
+          <div class="fw-semibold fs-6">${escapeHtml(customerName)}</div>
+          ${
+            customerPhone
+              ? `<div class="text-slate-600">Phone: <span class="mono-code">${escapeHtml(customerPhone)}</span></div>`
+              : ""
+          }
         </div>
         <div class="col-sm-6 text-sm-end">
           <div class="text-slate-500 text-uppercase fw-semibold mb-1" style="font-size: 0.72rem;">Vehicle &amp; Job Reference</div>
@@ -343,12 +346,17 @@ export function buildReceiptHtml(bill, jobCard = null) {
       </div>
 
       ${
-        jobCard?.mechanicNotes || jobCard?.complaint
+        jobCard?.mechanicNotes || jobCard?.complaint || jobCard?.testDriveNotes
           ? `
         <div class="p-3 rounded-3 bg-light border mb-4 small">
           ${
             jobCard.complaint
               ? `<div class="mb-1"><strong>Reported Issue:</strong> ${escapeHtml(jobCard.complaint)}</div>`
+              : ""
+          }
+          ${
+            jobCard.testDriveNotes
+              ? `<div class="mb-1"><strong>Test-Drive Notes:</strong> ${escapeHtml(jobCard.testDriveNotes)}</div>`
               : ""
           }
           ${
@@ -373,7 +381,7 @@ export function buildReceiptHtml(bill, jobCard = null) {
             ${itemRows}
             <tr>
               <td>—</td>
-              <td class="fw-medium">Labor &amp; Diagnostic Charges</td>
+              <td class="fw-medium">Labor &amp; Service Charges</td>
               <td class="text-end">${formatINR(labor)}</td>
             </tr>
           </tbody>
@@ -396,7 +404,7 @@ export function buildReceiptHtml(bill, jobCard = null) {
 
       <div class="d-flex justify-content-between align-items-center pt-2 border-top small text-slate-500">
         <span>Next service recommended after +5,000 km or 6 months.</span>
-        <span>Thank you for choosing AutoCare!</span>
+        <span>Thank you for your visit.</span>
       </div>
     </div>
   `;
@@ -440,7 +448,7 @@ export function downloadReceiptFile(bill, jobCard = null) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `AutoCare-Invoice-${bill.billId || "Receipt"}.html`;
+  link.download = `Service-Invoice-${bill.billId || "Receipt"}.html`;
   document.body.appendChild(link);
   link.click();
   link.remove();
