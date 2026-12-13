@@ -10,6 +10,7 @@
  * - Itemized INR invoice generation from Completed job cards (`bills`)
  * - Payment status toggle (`Pending` <-> `Paid`)
  * - Final delivery approval (`Completed` -> `Delivered` after billing)
+ * - Job card deletion (with linked bill cleanup)
  * - Optional Demo Data Seeding helper for demonstration
  */
 
@@ -19,6 +20,7 @@ import {
   onSnapshot,
   setDoc,
   updateDoc,
+  deleteDoc,
   writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -261,22 +263,39 @@ function renderJobCardsTable() {
       const existingBill = allBills.find((b) => b.jobCardId === cardId);
       const customerName = getCustomerLabel(job);
 
+      const deleteBtnHtml = `
+        <button class="btn btn-outline-danger btn-sm delete-job-btn" data-id="${escapeHtml(
+          cardId
+        )}" title="Delete Job Card">
+          <i class="bi bi-trash"></i>
+        </button>`;
+
       let actionsHtml = "";
       if (job.status === "Pending") {
         actionsHtml = `
-          <button class="btn btn-primary btn-sm assign-mech-btn" data-id="${escapeHtml(cardId)}">
-            <i class="bi bi-person-check me-1"></i> ${job.mechanicId ? "Reassign" : "Assign Mechanic"}
-          </button>`;
+          <div class="d-flex justify-content-end gap-1 flex-wrap">
+            <button class="btn btn-primary btn-sm assign-mech-btn" data-id="${escapeHtml(cardId)}">
+              <i class="bi bi-person-check me-1"></i> ${job.mechanicId ? "Reassign" : "Assign Mechanic"}
+            </button>
+            ${deleteBtnHtml}
+          </div>`;
       } else if (job.status === "In Service") {
-        actionsHtml = `<span class="text-slate-500 small">In Progress by Mechanic</span>`;
+        actionsHtml = `
+          <div class="d-flex justify-content-end align-items-center gap-2 flex-wrap">
+            <span class="text-slate-500 small">In Progress by Mechanic</span>
+            ${deleteBtnHtml}
+          </div>`;
       } else if (job.status === "Completed") {
         if (!existingBill) {
           actionsHtml = `
-            <button class="btn btn-success btn-sm generate-bill-btn" data-id="${escapeHtml(
-              cardId
-            )}">
-              <i class="bi bi-receipt me-1"></i> Generate Invoice
-            </button>`;
+            <div class="d-flex justify-content-end gap-1 flex-wrap">
+              <button class="btn btn-success btn-sm generate-bill-btn" data-id="${escapeHtml(
+                cardId
+              )}">
+                <i class="bi bi-receipt me-1"></i> Generate Invoice
+              </button>
+              ${deleteBtnHtml}
+            </div>`;
         } else {
           actionsHtml = `
             <div class="d-flex justify-content-end gap-1 flex-wrap">
@@ -290,14 +309,21 @@ function renderJobCardsTable() {
               )}">
                 <i class="bi bi-check2-all me-1"></i> Mark Delivered
               </button>
+              ${deleteBtnHtml}
             </div>`;
         }
       } else if (job.status === "Delivered") {
-        actionsHtml = existingBill
-          ? `<button class="btn btn-outline-secondary btn-sm preview-bill-btn" data-bill-id="${escapeHtml(
-              existingBill.billId
-            )}"><i class="bi bi-receipt me-1"></i> View Invoice</button>`
-          : `<span class="text-slate-500 small">Delivered</span>`;
+        actionsHtml = `
+          <div class="d-flex justify-content-end gap-1 flex-wrap">
+            ${
+              existingBill
+                ? `<button class="btn btn-outline-secondary btn-sm preview-bill-btn" data-bill-id="${escapeHtml(
+                    existingBill.billId
+                  )}"><i class="bi bi-receipt me-1"></i> View Invoice</button>`
+                : `<span class="text-slate-500 small align-self-center me-1">Delivered</span>`
+            }
+            ${deleteBtnHtml}
+          </div>`;
       }
 
       return `
@@ -349,6 +375,42 @@ function renderJobCardsTable() {
   tbody.querySelectorAll(".preview-bill-btn").forEach((btn) => {
     btn.addEventListener("click", () => openReceiptPreview(btn.dataset.billId));
   });
+  tbody.querySelectorAll(".delete-job-btn").forEach((btn) => {
+    btn.addEventListener("click", () => deleteJobCard(btn.dataset.id, btn));
+  });
+}
+
+/**
+ * Deletes a job card (and any linked bill in Firestore).
+ */
+async function deleteJobCard(jobCardId, buttonEl) {
+  const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
+  if (!job) return;
+
+  const linkedBill = allBills.find((b) => b.jobCardId === jobCardId);
+  const confirmMsg = linkedBill
+    ? `Delete job card for ${job.regNumber} AND its linked invoice (${linkedBill.billId})? This cannot be undone.`
+    : `Delete job card for ${job.regNumber} (${getCustomerLabel(job)})? This cannot be undone.`;
+
+  if (!window.confirm(confirmMsg)) return;
+
+  if (buttonEl) buttonEl.disabled = true;
+
+  try {
+    if (linkedBill) {
+      const batch = writeBatch(db);
+      batch.delete(doc(db, "jobCards", jobCardId));
+      batch.delete(doc(db, "bills", linkedBill.billId || linkedBill.id));
+      await batch.commit();
+      showToast("Job card and linked invoice deleted.", "success");
+    } else {
+      await deleteDoc(doc(db, "jobCards", jobCardId));
+      showToast("Job card deleted.", "success");
+    }
+  } catch (err) {
+    showToast("Failed to delete job card: " + err.message, "danger");
+    if (buttonEl) buttonEl.disabled = false;
+  }
 }
 
 /**
