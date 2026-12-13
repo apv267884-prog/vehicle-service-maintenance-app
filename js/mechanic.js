@@ -25,7 +25,6 @@ import { db } from "./firebase-config.js";
 import { protectDashboardPage } from "./auth.js";
 import {
   escapeHtml,
-  formatMileage,
   calculateNextService,
   todayISO,
   getJobStatusBadge,
@@ -55,7 +54,10 @@ async function initMechanicDashboard() {
     const session = await protectDashboardPage("mechanic");
     currentUser = session.user;
 
-    workLogModal = new window.bootstrap.Modal(document.getElementById("workLogModal"));
+    const modalEl = document.getElementById("workLogModal");
+    if (modalEl && window.bootstrap?.Modal) {
+      workLogModal = new window.bootstrap.Modal(modalEl);
+    }
 
     bindEventHandlers();
     startRealtimeListener();
@@ -129,6 +131,8 @@ function renderTasksHtml(tasks) {
  */
 function renderAssignedJobs() {
   const container = document.getElementById("mechanic-jobcards-list");
+  if (!container) return;
+
   const filtered =
     activeFilter === "ALL"
       ? assignedJobs
@@ -154,14 +158,14 @@ function renderAssignedJobs() {
       let actionButtons = "";
       if (job.status === "Pending") {
         actionButtons = `
-          <button class="btn btn-primary btn-sm fw-semibold start-service-btn" data-id="${escapeHtml(
+          <button type="button" class="btn btn-primary btn-sm fw-semibold start-service-btn" data-id="${escapeHtml(
             cardId
           )}">
             <i class="bi bi-play-circle me-1"></i> Start Service (In Service)
           </button>`;
       } else if (job.status === "In Service") {
         actionButtons = `
-          <button class="btn btn-outline-primary btn-sm fw-semibold open-worklog-btn" data-id="${escapeHtml(
+          <button type="button" class="btn btn-outline-primary btn-sm fw-semibold open-worklog-btn" data-id="${escapeHtml(
             cardId
           )}">
             <i class="bi bi-pencil-square me-1"></i> Log Work / Complete Job
@@ -183,8 +187,7 @@ function renderAssignedJobs() {
                     <span class="badge bg-light text-dark border mono-code">${escapeHtml(job.regNumber)}</span>
                   </div>
                   <div class="small text-slate-500 mt-1">
-                    Customer: <strong>${escapeHtml(customerLabel)}</strong> &bull;
-                    Mileage: ${formatMileage(job.currentMileage)}
+                    Customer: <strong>${escapeHtml(customerLabel)}</strong>
                   </div>
                 </div>
                 ${getJobStatusBadge(job.status)}
@@ -195,13 +198,6 @@ function renderAssignedJobs() {
               <div class="mt-3 p-3 rounded-3 bg-light border small">
                 <div class="mb-1"><strong>Reported Issue:</strong> ${escapeHtml(job.complaint)}</div>
                 ${renderTasksHtml(job.tasks)}
-                ${
-                  job.mechanicNotes
-                    ? `<div class="mt-2 pt-2 border-top"><strong>Work Notes:</strong> ${escapeHtml(
-                        job.mechanicNotes
-                      )}</div>`
-                    : ""
-                }
               </div>
             </div>
 
@@ -266,8 +262,10 @@ function openWorkLogModal(jobCardId) {
     return;
   }
 
-  document.getElementById("worklog-jobcard-id").value = job.jobCardId || job.id;
-  document.getElementById("worklog-subtitle").textContent = `${job.regNumber} — ${job.makeModel}`;
+  const idInput = document.getElementById("worklog-jobcard-id");
+  const subtitleEl = document.getElementById("worklog-subtitle");
+  if (idInput) idInput.value = job.jobCardId || job.id;
+  if (subtitleEl) subtitleEl.textContent = `${job.regNumber} — ${job.makeModel}`;
 
   const tasksContainer = document.getElementById("worklog-tasks-container");
   if (tasksContainer) {
@@ -282,14 +280,18 @@ function openWorkLogModal(jobCardId) {
     }
   }
 
-  workLogModal.show();
+  const modalEl = document.getElementById("workLogModal");
+  if (!workLogModal && modalEl && window.bootstrap?.Modal) {
+    workLogModal = window.bootstrap.Modal.getOrCreateInstance(modalEl);
+  }
+  workLogModal?.show();
 }
 
 /**
  * Saves repair task progress while keeping the job card `In Service`.
  */
 async function saveWorkProgress() {
-  const jobCardId = document.getElementById("worklog-jobcard-id").value;
+  const jobCardId = document.getElementById("worklog-jobcard-id")?.value;
 
   const job = assignedJobs.find((j) => (j.jobCardId || j.id) === jobCardId);
   if (!job || job.status !== "In Service") {
@@ -310,23 +312,21 @@ async function saveWorkProgress() {
  *    `nextServiceDueMileage` (+5,000 km), and `nextServiceDueDate` (+6 months)
  */
 async function completeServiceJob() {
-  const jobCardId = document.getElementById("worklog-jobcard-id").value;
+  const jobCardId = document.getElementById("worklog-jobcard-id")?.value;
+  if (!jobCardId) throw new Error("Missing job card ID.");
 
   const jobRef = doc(db, "jobCards", jobCardId);
   const newLogRef = doc(collection(db, "maintenanceLogs"));
 
   await runTransaction(db, async (transaction) => {
-    // Read job card first
     const jobSnap = await transaction.get(jobRef);
     if (!jobSnap.exists()) throw new Error("Job card not found.");
     const jobData = jobSnap.data();
 
-    // Enforce strict sequential transition
     if (!VALID_MECHANIC_TRANSITIONS[jobData.status]?.includes("Completed")) {
       throw new Error(`Invalid transition: Cannot move from "${jobData.status}" to "Completed".`);
     }
 
-    // Read linked vehicle before performing any writes
     const vehicleRef = jobData.vehicleId ? doc(db, "vehicles", jobData.vehicleId) : null;
     const vehicleSnap = vehicleRef ? await transaction.get(vehicleRef) : null;
 
@@ -346,13 +346,11 @@ async function completeServiceJob() {
             .join(", ")
         : jobData.complaint || jobData.mechanicNotes || "Repair tasks completed";
 
-    // 1. Mark Job Card Completed
     transaction.update(jobRef, {
       status: "Completed",
       updatedAt: serverTimestamp()
     });
 
-    // 2. Automatically log entry in `maintenanceLogs` (ownerId defaults to null for walk-in records)
     transaction.set(newLogRef, {
       logId: newLogRef.id,
       vehicleId: jobData.vehicleId || null,
@@ -366,7 +364,6 @@ async function completeServiceJob() {
       nextDueDate: nextServiceDueDate
     });
 
-    // 3. Update vehicle's service schedule if vehicle exists
     if (vehicleSnap?.exists()) {
       transaction.update(vehicleRef, {
         currentMileage: mileageAtService,
@@ -380,9 +377,8 @@ async function completeServiceJob() {
 }
 
 function bindEventHandlers() {
-  // Filter pills
   const filterGroup = document.getElementById("mech-filter-pills");
-  filterGroup.querySelectorAll("button").forEach((btn) => {
+  filterGroup?.querySelectorAll("button").forEach((btn) => {
     btn.addEventListener("click", () => {
       filterGroup.querySelectorAll("button").forEach((b) => {
         b.classList.remove("btn-dark", "active");
@@ -395,34 +391,32 @@ function bindEventHandlers() {
     });
   });
 
-  // Save Progress (remains In Service)
-  document.getElementById("worklog-form").addEventListener("submit", async (e) => {
+  document.getElementById("worklog-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("save-progress-btn");
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
     try {
       await saveWorkProgress();
-      workLogModal.hide();
+      workLogModal?.hide();
       showToast("Repair progress saved.", "success");
     } catch (err) {
       showToast(err.message, "danger");
     } finally {
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
     }
   });
 
-  // Mark Completed (In Service -> Completed + Maintenance Log + Vehicle Update)
-  document.getElementById("mark-completed-btn").addEventListener("click", async () => {
+  document.getElementById("mark-completed-btn")?.addEventListener("click", async () => {
     const btn = document.getElementById("mark-completed-btn");
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
     try {
       await completeServiceJob();
-      workLogModal.hide();
+      workLogModal?.hide();
       showToast("Job marked Completed! Maintenance log & next due schedule updated.", "success");
     } catch (err) {
       showToast(err.message, "danger");
     } finally {
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
     }
   });
 }
