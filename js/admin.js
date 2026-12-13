@@ -47,6 +47,7 @@ let allVehicles = [];
 let allUsers = [];
 let activeJobFilter = "ALL";
 let activeReceiptContext = null;
+let pendingEstimateParts = [];
 let pendingBillItems = [];
 
 // Bootstrap modal instances
@@ -176,10 +177,82 @@ function populateNewJobMechanicSelect() {
 }
 
 /**
+ * Renders editable estimated part rows inside the New Walk-In Job Card modal.
+ */
+function renderJobEstimatePartRows() {
+  const container = document.getElementById("job-est-parts-container");
+  if (!container) return;
+
+  if (pendingEstimateParts.length === 0) {
+    container.innerHTML = `<div class="text-slate-500 small">No parts added yet. Click "Add Part" to list parts to replace.</div>`;
+    updateJobEstimateTotalPreview();
+    return;
+  }
+
+  container.innerHTML = pendingEstimateParts
+    .map(
+      (item, idx) => `
+      <div class="row g-2 align-items-center job-est-part-row" data-index="${idx}">
+        <div class="col-7">
+          <input type="text" class="form-control form-control-sm job-est-part-name" placeholder="Part to replace (e.g., Brake Pads)" value="${escapeHtml(
+            item.name
+          )}" />
+        </div>
+        <div class="col-4">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">₹</span>
+            <input type="number" class="form-control job-est-part-cost" min="0" step="1" value="${escapeHtml(
+              item.cost
+            )}" />
+          </div>
+        </div>
+        <div class="col-1 text-end">
+          <button type="button" class="btn btn-outline-danger btn-sm remove-job-est-part-btn" title="Remove part">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </div>`
+    )
+    .join("");
+
+  container.querySelectorAll(".job-est-part-name").forEach((input, idx) => {
+    input.addEventListener("input", () => {
+      pendingEstimateParts[idx].name = input.value;
+    });
+  });
+
+  container.querySelectorAll(".job-est-part-cost").forEach((input, idx) => {
+    input.addEventListener("input", () => {
+      pendingEstimateParts[idx].cost = Number(input.value) || 0;
+      updateJobEstimateTotalPreview();
+    });
+  });
+
+  container.querySelectorAll(".remove-job-est-part-btn").forEach((btn, idx) => {
+    btn.addEventListener("click", () => {
+      pendingEstimateParts.splice(idx, 1);
+      renderJobEstimatePartRows();
+    });
+  });
+
+  updateJobEstimateTotalPreview();
+}
+
+function updateJobEstimateTotalPreview() {
+  const previewEl = document.getElementById("job-est-total-preview");
+  if (!previewEl) return;
+  const partsTotal = pendingEstimateParts.reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
+  const laborTotal = Number(document.getElementById("job-est-labor")?.value) || 0;
+  previewEl.textContent = formatINR(partsTotal + laborTotal);
+}
+
+/**
  * Opens the New Walk-In Job Card intake modal.
  */
 function openNewJobCardModal() {
   document.getElementById("new-jobcard-form").reset();
+  pendingEstimateParts = [];
+  renderJobEstimatePartRows();
   populateNewJobMechanicSelect();
   newJobCardModal.show();
 }
@@ -265,13 +338,6 @@ function renderJobCardsTable() {
             <div class="small fw-medium text-truncate" title="${escapeHtml(job.complaint)}">${escapeHtml(
         job.complaint
       )}</div>
-            ${
-              job.testDriveNotes
-                ? `<div class="small text-slate-600 text-truncate" title="${escapeHtml(
-                    job.testDriveNotes
-                  )}">Test drive: ${escapeHtml(job.testDriveNotes)}</div>`
-                : ""
-            }
             <div class="small text-slate-500">${formatMileage(job.currentMileage)}</div>
           </td>
           <td>
@@ -474,7 +540,7 @@ function openAssignMechanicModal(jobCardId) {
   document.getElementById("assign-job-summary").innerHTML = `
     <div><strong>Vehicle:</strong> ${escapeHtml(job.regNumber)} — ${escapeHtml(job.makeModel)}</div>
     <div><strong>Customer:</strong> ${escapeHtml(getCustomerLabel(job))}</div>
-    <div><strong>Issue:</strong> ${escapeHtml(job.complaint)}</div>
+    <div><strong>Work Notes:</strong> ${escapeHtml(job.complaint)}</div>
   `;
 
   assignModal.show();
@@ -543,7 +609,8 @@ function renderBillPartRows() {
 }
 
 /**
- * Opens Generate Itemized Invoice modal from a Completed job card.
+ * Opens Generate Itemized Invoice modal from a Completed job card,
+ * pre-filling estimated parts and labor added during job card creation.
  */
 function openGenerateBillModal(jobCardId) {
   const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
@@ -711,16 +778,12 @@ async function seedDemoData() {
       mechanicId: "",
       mechanicName: "Unassigned",
       complaint: "35,000 km periodic service + front brake pad squeaking check",
-      testDriveNotes: "Light front brake noise during low-speed stop.",
-      tasks: [
-        { title: "Inspect front & rear brake pads", completed: false },
-        { title: "Check engine oil & filter condition", completed: false }
-      ],
+      tasks: [],
       currentMileage: 34750,
       status: "Pending",
       mechanicNotes: "",
-      partsUsed: [],
-      laborCharge: 0,
+      partsUsed: [{ name: "Front Brake Pad Set", cost: 2800 }],
+      laborCharge: 900,
       createdBy: currentUser?.uid || "",
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
@@ -739,11 +802,7 @@ async function seedDemoData() {
       mechanicId: demoMechId,
       mechanicName: demoMechName,
       complaint: "Annual engine oil change, AC filter cleaning, and wheel alignment",
-      testDriveNotes: "Steering pulls slightly left at 60 km/h.",
-      tasks: [
-        { title: "Replace engine oil & oil filter", completed: true },
-        { title: "Clean cabin AC filter & align wheels", completed: true }
-      ],
+      tasks: [],
       currentMileage: 22400,
       status: "Completed",
       mechanicNotes: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and aligned wheels.",
@@ -786,6 +845,14 @@ function bindEventHandlers() {
   // Open New Walk-In Job Card modal
   document.getElementById("open-new-jobcard-btn").addEventListener("click", openNewJobCardModal);
 
+  // Add/update estimated parts & labor inside New Walk-In Job Card modal
+  document.getElementById("add-job-est-part-btn")?.addEventListener("click", () => {
+    pendingEstimateParts.push({ name: "", cost: 0 });
+    renderJobEstimatePartRows();
+  });
+
+  document.getElementById("job-est-labor")?.addEventListener("input", updateJobEstimateTotalPreview);
+
   // Create Walk-In Job Card + Vehicle record via writeBatch
   document.getElementById("new-jobcard-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -799,14 +866,22 @@ function bindEventHandlers() {
       const makeModel = document.getElementById("job-make-model").value.trim();
       const vehicleType = document.getElementById("job-vehicle-type").value;
       const currentMileage = Number(document.getElementById("job-mileage").value) || 0;
-      const complaint = document.getElementById("job-complaint").value.trim();
-      const testDriveNotes = document.getElementById("job-test-drive-notes")?.value.trim() || "";
-      const rawTasks = document.getElementById("job-tasks-input")?.value || "";
-      const tasks = rawTasks
-        .split("\n")
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((title) => ({ title, completed: false }));
+      const complaint = (
+        document.getElementById("job-notes")?.value ||
+        document.getElementById("job-complaint")?.value ||
+        ""
+      ).trim();
+      const partsUsed = pendingEstimateParts
+        .map((p) => ({
+          name: (p.name || "").trim(),
+          cost: Math.max(0, Number(p.cost) || 0)
+        }))
+        .filter((p) => p.name.length > 0 || p.cost > 0)
+        .map((p) => ({
+          name: p.name || "Spare Part",
+          cost: p.cost
+        }));
+      const laborCharge = Math.max(0, Number(document.getElementById("job-est-labor")?.value) || 0);
       const mechanicUid = document.getElementById("job-mechanic-select").value;
 
       if (!customerName || !regNumber || !makeModel || !complaint) {
@@ -867,13 +942,12 @@ function bindEventHandlers() {
         mechanicId: mechanic ? mechanic.uid : "",
         mechanicName: mechanic ? mechanic.name : "Unassigned",
         complaint,
-        testDriveNotes,
-        tasks,
+        tasks: [],
         currentMileage,
         status: mechanic ? "In Service" : "Pending",
         mechanicNotes: "",
-        partsUsed: [],
-        laborCharge: 0,
+        partsUsed,
+        laborCharge,
         createdBy: currentUser?.uid || "",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp()
@@ -910,83 +984,92 @@ function bindEventHandlers() {
   // Assign Mechanic form submit
   document.getElementById("assign-mechanic-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const btn = document.getElementById("confirm-assign-btn");
+    const jobCardId = document.getElementById("assign-jobcard-id").value;
+    const mechanicUid = document.getElementById("assign-mechanic-select").value;
+    const mechanic = getAvailableMechanics().find((m) => m.uid === mechanicUid);
+
+    if (!mechanic) {
+      showToast("Please select a valid mechanic.", "warning");
+      return;
+    }
+
+    const btn = document.getElementById("confirm-assign-mechanic-btn");
     btn.disabled = true;
-
     try {
-      const jobCardId = document.getElementById("assign-jobcard-id").value;
-      const mechanicUid = document.getElementById("assign-mechanic-select").value;
-      const mechanic = getAvailableMechanics().find((m) => m.uid === mechanicUid);
-      if (!mechanic) throw new Error("Please select a valid mechanic.");
-
       await updateDoc(doc(db, "jobCards", jobCardId), {
         mechanicId: mechanic.uid,
         mechanicName: mechanic.name,
         status: "In Service",
         updatedAt: serverTimestamp()
       });
-
       assignModal.hide();
-      showToast(`Assigned ${mechanic.name} to job card.`, "success");
+      showToast(`Assigned to ${mechanic.name} (In Service).`, "success");
     } catch (err) {
-      showToast("Assignment failed: " + err.message, "danger");
+      showToast("Failed to assign mechanic: " + err.message, "danger");
     } finally {
       btn.disabled = false;
     }
   });
 
-  // Add spare part row inside Generate Invoice modal
+  // Add part inside Generate Invoice modal
   document.getElementById("add-bill-part-btn")?.addEventListener("click", () => {
     pendingBillItems.push({ description: "", amount: 0 });
     renderBillPartRows();
   });
 
-  // Live grand total update when Admin edits labor charge in Invoice modal
-  document.getElementById("bill-labor-input").addEventListener("input", updateBillGrandTotalPreview);
+  document.getElementById("bill-labor-input")?.addEventListener("input", updateBillGrandTotalPreview);
 
-  // Generate & Save Invoice (`bills` collection)
+  // Save & Issue Invoice
   document.getElementById("generate-bill-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const jobCardId = document.getElementById("bill-jobcard-id").value;
+    const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
+    if (!job) return;
+
     const btn = document.getElementById("confirm-generate-bill-btn");
     btn.disabled = true;
 
     try {
-      const jobCardId = document.getElementById("bill-jobcard-id").value;
-      const laborCharge = Number(document.getElementById("bill-labor-input").value) || 0;
-      const paymentStatus = document.getElementById("bill-payment-status").value;
-      const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
-
-      if (!job) throw new Error("Job card not found.");
-
-      const cleanItems = pendingBillItems
-        .map((item) => ({
-          description: (item.description || "").trim(),
-          amount: Number(item.amount) || 0
+      const items = pendingBillItems
+        .map((i) => ({
+          description: (i.description || "").trim(),
+          amount: Math.max(0, Number(i.amount) || 0)
         }))
-        .filter((item) => item.description || item.amount > 0);
+        .filter((i) => i.description.length > 0 || i.amount > 0)
+        .map((i) => ({
+          description: i.description || "Spare Part",
+          amount: i.amount
+        }));
 
-      const partsSubtotal = cleanItems.reduce((sum, i) => sum + i.amount, 0);
+      const partsSubtotal = items.reduce((sum, i) => sum + i.amount, 0);
+      const laborCharge = Math.max(0, Number(document.getElementById("bill-labor-input").value) || 0);
       const totalAmount = partsSubtotal + laborCharge;
+      const paymentStatus = document.getElementById("bill-payment-status").value || "Pending";
 
-      const newBillRef = doc(collection(db, "bills"));
-      await setDoc(newBillRef, {
-        billId: newBillRef.id,
-        jobCardId: job.jobCardId || job.id,
-        vehicleId: job.vehicleId || null,
+      const billRef = doc(collection(db, "bills"));
+      const billData = {
+        billId: billRef.id,
+        jobCardId,
+        vehicleId: job.vehicleId || "",
         ownerId: job.ownerId ?? null,
-        regNumber: job.regNumber || "",
+        regNumber: job.regNumber,
+        makeModel: job.makeModel,
         customerName: getCustomerLabel(job),
         customerPhone: job.customerPhone || "",
         ownerName: getCustomerLabel(job),
-        items: cleanItems,
+        mechanicName: job.mechanicName || "",
+        items,
         laborCharge,
         totalAmount,
         paymentStatus,
+        createdBy: currentUser?.uid || "",
         createdAt: serverTimestamp()
-      });
+      };
 
+      await setDoc(billRef, billData);
       generateBillModal.hide();
-      showToast("Itemized INR invoice generated! You can now mark the job Delivered.", "success");
+      showToast(`Invoice ${billRef.id} generated (${formatINR(totalAmount)}).`, "success");
+      openReceiptPreview(billRef.id);
     } catch (err) {
       showToast("Failed to generate invoice: " + err.message, "danger");
     } finally {
@@ -994,19 +1077,15 @@ function bindEventHandlers() {
     }
   });
 
-  // Seed Demo Data button
-  document.getElementById("seed-demo-btn").addEventListener("click", seedDemoData);
-
-  // Receipt Print & Download Actions
-  document.getElementById("print-receipt-btn")?.addEventListener("click", () => {
-    printCurrentReceipt();
-  });
-
+  // Receipt actions
+  document.getElementById("print-receipt-btn")?.addEventListener("click", printCurrentReceipt);
   document.getElementById("download-receipt-btn")?.addEventListener("click", () => {
-    if (activeReceiptContext) {
-      downloadReceiptFile(activeReceiptContext.bill, activeReceiptContext.jobCard);
-    }
+    if (!activeReceiptContext) return;
+    downloadReceiptFile(activeReceiptContext.bill, activeReceiptContext.jobCard);
   });
+
+  // Demo seeding button
+  document.getElementById("seed-demo-btn")?.addEventListener("click", seedDemoData);
 }
 
 initAdminDashboard();

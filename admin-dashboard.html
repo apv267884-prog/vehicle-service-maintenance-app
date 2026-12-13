@@ -50,7 +50,7 @@
     <div class="mb-4">
       <h3 class="fw-bold mb-1">Service Station Operations</h3>
       <p class="text-slate-500 small mb-0">
-        Log walk-in vehicles, record test-drive notes and repair tasks, assign mechanics, generate itemized INR invoices, and confirm delivery.
+        Log walk-in vehicles, record service notes and estimated costs, assign mechanics, generate itemized INR invoices, and confirm delivery.
       </p>
     </div>
 
@@ -140,7 +140,7 @@
               <thead>
                 <tr>
                   <th>Vehicle &amp; Customer</th>
-                  <th>Complaint, Notes &amp; Mileage</th>
+                  <th>Work Notes &amp; Mileage</th>
                   <th>Assigned Mechanic</th>
                   <th>Parts &amp; Labor</th>
                   <th>Status</th>
@@ -277,17 +277,38 @@
               </div>
 
               <div class="col-12">
-                <label for="job-complaint" class="form-label small fw-semibold">Service Request / Reported Complaint</label>
-                <textarea class="form-control" id="job-complaint" rows="2" placeholder="Describe periodic service, noise, brake check, oil change, etc." required></textarea>
+                <label for="job-notes" class="form-label small fw-semibold">Service Request &amp; Work Notes</label>
+                <textarea
+                  class="form-control"
+                  id="job-notes"
+                  rows="3"
+                  placeholder="Describe reported complaint, inspection/test-drive observations, and required service tasks..."
+                  required
+                ></textarea>
               </div>
 
-              <div class="col-md-6">
-                <label for="job-test-drive-notes" class="form-label small fw-semibold">Test-Drive Notes (Optional)</label>
-                <textarea class="form-control" id="job-test-drive-notes" rows="2" placeholder="e.g., Slight front brake judder during test drive"></textarea>
-              </div>
-              <div class="col-md-6">
-                <label for="job-tasks-input" class="form-label small fw-semibold">Repair Tasks (One per line)</label>
-                <textarea class="form-control" id="job-tasks-input" rows="2" placeholder="Check front brake pads&#10;Engine oil &amp; filter change"></textarea>
+              <div class="col-12">
+                <div class="border rounded-3 p-3 bg-light">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold small text-uppercase text-slate-500">Estimated Parts &amp; Cost (INR)</span>
+                    <button type="button" class="btn btn-outline-primary btn-sm" id="add-job-est-part-btn">
+                      <i class="bi bi-plus-lg me-1"></i> Add Part
+                    </button>
+                  </div>
+
+                  <div id="job-est-parts-container" class="d-flex flex-column gap-2 mb-3"></div>
+
+                  <div class="row g-3 align-items-center border-top pt-2">
+                    <div class="col-sm-6">
+                      <label for="job-est-labor" class="form-label small fw-semibold mb-1">Estimated Labor Charge (₹)</label>
+                      <input type="number" class="form-control form-control-sm" id="job-est-labor" min="0" step="1" value="0" />
+                    </div>
+                    <div class="col-sm-6 text-sm-end">
+                      <div class="text-slate-500 small">Estimated Total</div>
+                      <div class="fs-6 fw-bold text-primary" id="job-est-total-preview">₹0.00</div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -321,7 +342,7 @@
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
-            <button type="submit" class="btn btn-primary fw-semibold" id="confirm-assign-btn">Assign Mechanic</button>
+            <button type="submit" class="btn btn-primary fw-semibold" id="confirm-assign-mechanic-btn">Assign Mechanic</button>
           </div>
         </form>
       </div>
