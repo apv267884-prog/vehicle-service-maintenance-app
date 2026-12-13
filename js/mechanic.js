@@ -6,7 +6,7 @@
  * - Protected by RBAC (only role === "mechanic" may access)
  * - Real-time `onSnapshot` listener for jobCards assigned to currentUser.uid
  * - Enforces valid sequential status transitions: Pending -> In Service -> Completed
- * - Displays assigned tasks and logs mechanic work notes
+ * - Displays assigned repair tasks
  * - Atomically records a `maintenanceLogs` entry and updates vehicle service
  *   schedule (+5,000 km / +6 months) when a job is marked Completed
  */
@@ -257,7 +257,7 @@ async function startServiceJob(jobCardId, buttonEl) {
 }
 
 /**
- * Opens the Repair Tasks & Work Notes Modal for an `In Service` job card.
+ * Opens the Repair Tasks Modal for an `In Service` job card.
  */
 function openWorkLogModal(jobCardId) {
   const job = assignedJobs.find((j) => (j.jobCardId || j.id) === jobCardId);
@@ -268,8 +268,6 @@ function openWorkLogModal(jobCardId) {
 
   document.getElementById("worklog-jobcard-id").value = job.jobCardId || job.id;
   document.getElementById("worklog-subtitle").textContent = `${job.regNumber} — ${job.makeModel}`;
-  document.getElementById("worklog-complaint-text").textContent = job.complaint || "—";
-  document.getElementById("worklog-notes").value = job.mechanicNotes || "";
 
   const tasksContainer = document.getElementById("worklog-tasks-container");
   if (tasksContainer) {
@@ -277,8 +275,10 @@ function openWorkLogModal(jobCardId) {
       tasksContainer.innerHTML = `<ul class="mb-0 ps-3">${job.tasks
         .map((t) => `<li>${escapeHtml(typeof t === "string" ? t : t?.title || t?.name || "")}</li>`)
         .join("")}</ul>`;
+    } else if (job.complaint) {
+      tasksContainer.innerHTML = `<ul class="mb-0 ps-3"><li>${escapeHtml(job.complaint)}</li></ul>`;
     } else {
-      tasksContainer.textContent = "No specific task checklist items listed.";
+      tasksContainer.textContent = "No specific repair tasks listed.";
     }
   }
 
@@ -286,11 +286,10 @@ function openWorkLogModal(jobCardId) {
 }
 
 /**
- * Saves work notes while keeping the job card `In Service`.
+ * Saves repair task progress while keeping the job card `In Service`.
  */
 async function saveWorkProgress() {
   const jobCardId = document.getElementById("worklog-jobcard-id").value;
-  const mechanicNotes = document.getElementById("worklog-notes").value.trim();
 
   const job = assignedJobs.find((j) => (j.jobCardId || j.id) === jobCardId);
   if (!job || job.status !== "In Service") {
@@ -298,7 +297,6 @@ async function saveWorkProgress() {
   }
 
   await updateDoc(doc(db, "jobCards", jobCardId), {
-    mechanicNotes,
     updatedAt: serverTimestamp()
   });
 }
@@ -306,18 +304,13 @@ async function saveWorkProgress() {
 /**
  * Transitions `In Service` -> `Completed` atomically via Firestore `runTransaction`:
  * 1. Validates sequential transition (`In Service -> Completed`)
- * 2. Updates jobCard status and mechanicNotes
+ * 2. Updates jobCard status
  * 3. Creates a new document in `maintenanceLogs` (safely defaulting `ownerId` to `null` for walk-ins)
  * 4. Updates the vehicle's `lastServiceDate`, `lastServiceMileage`,
  *    `nextServiceDueMileage` (+5,000 km), and `nextServiceDueDate` (+6 months)
  */
 async function completeServiceJob() {
   const jobCardId = document.getElementById("worklog-jobcard-id").value;
-  const mechanicNotes = document.getElementById("worklog-notes").value.trim();
-
-  if (!mechanicNotes) {
-    throw new Error("Please enter mechanic work notes / service summary before completing.");
-  }
 
   const jobRef = doc(db, "jobCards", jobCardId);
   const newLogRef = doc(collection(db, "maintenanceLogs"));
@@ -345,10 +338,17 @@ async function completeServiceJob() {
       mileageAtService
     );
 
+    const taskSummary =
+      Array.isArray(jobData.tasks) && jobData.tasks.length > 0
+        ? jobData.tasks
+            .map((t) => (typeof t === "string" ? t : t?.title || t?.name || ""))
+            .filter(Boolean)
+            .join(", ")
+        : jobData.complaint || jobData.mechanicNotes || "Repair tasks completed";
+
     // 1. Mark Job Card Completed
     transaction.update(jobRef, {
       status: "Completed",
-      mechanicNotes,
       updatedAt: serverTimestamp()
     });
 
@@ -359,7 +359,7 @@ async function completeServiceJob() {
       regNumber: jobData.regNumber || "",
       ownerId: jobData.ownerId ?? null,
       jobCardId: jobData.jobCardId || jobSnap.id,
-      serviceSummary: mechanicNotes,
+      serviceSummary: taskSummary,
       serviceDate,
       mileageAtService,
       nextDueMileage: nextServiceDueMileage,
@@ -403,7 +403,7 @@ function bindEventHandlers() {
     try {
       await saveWorkProgress();
       workLogModal.hide();
-      showToast("Work notes saved.", "success");
+      showToast("Repair progress saved.", "success");
     } catch (err) {
       showToast(err.message, "danger");
     } finally {
