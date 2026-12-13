@@ -345,6 +345,68 @@
     </div>
   </div>
 
+  <!-- Edit Job Card Modal -->
+  <div class="modal fade" id="editJobCardModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <div>
+            <h5 class="modal-title fw-bold mb-0">Edit Job Card</h5>
+            <small class="text-slate-500" id="edit-job-subtitle"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="edit-jobcard-form">
+          <div class="modal-body">
+            <input type="hidden" id="edit-jobcard-id" />
+
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label for="edit-job-customer-name" class="form-label small fw-semibold">Customer Name</label>
+                <input type="text" class="form-control" id="edit-job-customer-name" required />
+              </div>
+              <div class="col-sm-6">
+                <label for="edit-job-customer-phone" class="form-label small fw-semibold">Customer Phone</label>
+                <input type="tel" class="form-control" id="edit-job-customer-phone" />
+              </div>
+
+              <div class="col-sm-6">
+                <label for="edit-job-reg-number" class="form-label small fw-semibold">Registration Number</label>
+                <input type="text" class="form-control text-uppercase mono-code" id="edit-job-reg-number" required />
+              </div>
+              <div class="col-sm-6">
+                <label for="edit-job-make-model" class="form-label small fw-semibold">Make &amp; Model</label>
+                <input type="text" class="form-control" id="edit-job-make-model" required />
+              </div>
+
+              <div class="col-sm-6">
+                <label for="edit-job-mechanic-select" class="form-label small fw-semibold">Assigned Mechanic</label>
+                <select class="form-select" id="edit-job-mechanic-select">
+                  <option value="">Unassigned</option>
+                </select>
+              </div>
+              <div class="col-sm-6">
+                <label for="edit-job-labor" class="form-label small fw-semibold">Estimated Labor Charge (₹)</label>
+                <input type="number" class="form-control" id="edit-job-labor" min="0" step="1" />
+              </div>
+
+              <div class="col-12">
+                <label for="edit-job-complaint" class="form-label small fw-semibold">Service Request &amp; Work Notes</label>
+                <textarea class="form-control" id="edit-job-complaint" rows="3" required></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary fw-semibold" id="save-edit-job-btn">
+              <i class="bi bi-check2-circle me-1"></i> Save Changes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- Generate Itemized Invoice Modal -->
   <div class="modal fade" id="generateBillModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
