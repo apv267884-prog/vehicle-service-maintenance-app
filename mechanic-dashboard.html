@@ -113,13 +113,13 @@
     </div>
   </main>
 
-  <!-- Repair Task Checklist & Work Notes Modal -->
+  <!-- Repair Tasks Modal -->
   <div class="modal fade" id="workLogModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
       <div class="modal-content border-0 shadow">
         <div class="modal-header">
           <div>
-            <h5 class="modal-title fw-bold mb-0">Repair Tasks &amp; Work Notes</h5>
+            <h5 class="modal-title fw-bold mb-0">Repair Tasks</h5>
             <small class="text-slate-500" id="worklog-subtitle"></small>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -128,20 +128,11 @@
           <div class="modal-body">
             <input type="hidden" id="worklog-jobcard-id" />
 
-            <div class="p-3 rounded-3 bg-light border mb-3 small">
-              <strong>Reported Work / Complaint:</strong> <span id="worklog-complaint-text"></span>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small fw-semibold">Assigned Repair Tasks</label>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Repair Tasks</label>
               <div id="worklog-tasks-container" class="border rounded-3 p-3 bg-light small">
                 No specific task checklist items listed.
               </div>
-            </div>
-
-            <div class="mb-2">
-              <label for="worklog-notes" class="form-label small fw-semibold">Mechanic Work Notes</label>
-              <textarea class="form-control" id="worklog-notes" rows="4" placeholder="Write what checks or repairs were carried out on the vehicle." required></textarea>
             </div>
           </div>
 
