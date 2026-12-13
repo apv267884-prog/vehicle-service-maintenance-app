@@ -215,26 +215,6 @@ function renderJobEstimatePartRows() {
     )
     .join("");
 
-  container.querySelectorAll(".job-est-part-name").forEach((input, idx) => {
-    input.addEventListener("input", () => {
-      pendingEstimateParts[idx].name = input.value;
-    });
-  });
-
-  container.querySelectorAll(".job-est-part-cost").forEach((input, idx) => {
-    input.addEventListener("input", () => {
-      pendingEstimateParts[idx].cost = Number(input.value) || 0;
-      updateJobEstimateTotalPreview();
-    });
-  });
-
-  container.querySelectorAll(".remove-job-est-part-btn").forEach((btn, idx) => {
-    btn.addEventListener("click", () => {
-      pendingEstimateParts.splice(idx, 1);
-      renderJobEstimatePartRows();
-    });
-  });
-
   updateJobEstimateTotalPreview();
 }
 
@@ -846,12 +826,47 @@ function bindEventHandlers() {
   document.getElementById("open-new-jobcard-btn").addEventListener("click", openNewJobCardModal);
 
   // Add/update estimated parts & labor inside New Walk-In Job Card modal
-  document.getElementById("add-job-est-part-btn")?.addEventListener("click", () => {
-    pendingEstimateParts.push({ name: "", cost: 0 });
-    renderJobEstimatePartRows();
-  });
+  const addJobEstPartBtn = document.getElementById("add-job-est-part-btn");
+  const jobEstPartsContainer = document.getElementById("job-est-parts-container");
+  const jobEstLaborInput = document.getElementById("job-est-labor");
 
-  document.getElementById("job-est-labor")?.addEventListener("input", updateJobEstimateTotalPreview);
+  if (addJobEstPartBtn) {
+    addJobEstPartBtn.addEventListener("click", () => {
+      pendingEstimateParts.push({ name: "", cost: 0 });
+      renderJobEstimatePartRows();
+    });
+  }
+
+  if (jobEstLaborInput) {
+    jobEstLaborInput.addEventListener("input", updateJobEstimateTotalPreview);
+  }
+
+  if (jobEstPartsContainer) {
+    jobEstPartsContainer.addEventListener("input", (e) => {
+      const row = e.target.closest(".job-est-part-row");
+      if (!row) return;
+      const idx = Number(row.dataset.index);
+      if (!pendingEstimateParts[idx]) return;
+
+      if (e.target.classList.contains("job-est-part-name")) {
+        pendingEstimateParts[idx].name = e.target.value;
+      } else if (e.target.classList.contains("job-est-part-cost")) {
+        pendingEstimateParts[idx].cost = Math.max(0, Number(e.target.value) || 0);
+        updateJobEstimateTotalPreview();
+      }
+    });
+
+    jobEstPartsContainer.addEventListener("click", (e) => {
+      const btn = e.target.closest(".remove-job-est-part-btn");
+      if (!btn) return;
+      const row = btn.closest(".job-est-part-row");
+      const idx = Number(row?.dataset.index);
+      if (Number.isInteger(idx) && idx >= 0) {
+        pendingEstimateParts.splice(idx, 1);
+        renderJobEstimatePartRows();
+      }
+    });
+  }
 
   // Create Walk-In Job Card + Vehicle record via writeBatch
   document.getElementById("new-jobcard-form").addEventListener("submit", async (e) => {
@@ -865,7 +880,6 @@ function bindEventHandlers() {
       const regNumber = document.getElementById("job-reg-number").value.trim().toUpperCase();
       const makeModel = document.getElementById("job-make-model").value.trim();
       const vehicleType = document.getElementById("job-vehicle-type").value;
-      const currentMileage = Number(document.getElementById("job-mileage").value) || 0;
       const complaint = (
         document.getElementById("job-notes")?.value ||
         document.getElementById("job-complaint")?.value ||
@@ -895,6 +909,8 @@ function bindEventHandlers() {
       const existingVehicle = allVehicles.find(
         (v) => (v.regNumber || "").toUpperCase() === regNumber
       );
+
+      const currentMileage = Number(existingVehicle?.currentMileage) || 0;
 
       const batch = writeBatch(db);
       const today = todayISO();
