@@ -982,7 +982,9 @@ function bindEventHandlers() {
   // Create New Walk-In Job Card + Vehicle registration/update via writeBatch
   document.getElementById("new-jobcard-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const submitBtn = document.getElementById("submit-new-jobcard-btn");
+    const submitBtn =
+      document.getElementById("confirm-create-jobcard-btn") ||
+      document.getElementById("submit-new-jobcard-btn");
     if (submitBtn) submitBtn.disabled = true;
 
     try {
@@ -991,7 +993,9 @@ function bindEventHandlers() {
       const regNumber = document.getElementById("job-reg-number").value.trim().toUpperCase();
       const makeModel = document.getElementById("job-make-model").value.trim();
       const vehicleType = document.getElementById("job-vehicle-type")?.value || "Car / Sedan";
-      const complaint = document.getElementById("job-complaint").value.trim();
+      const notesEl =
+        document.getElementById("job-notes") || document.getElementById("job-complaint");
+      const complaint = (notesEl?.value || "").trim();
       const laborCharge = Number(document.getElementById("job-est-labor")?.value) || 0;
       const selectedMechId = document.getElementById("job-mechanic-select").value;
       const selectedMech = allUsers.find((u) => u.uid === selectedMechId);
@@ -1050,7 +1054,7 @@ function bindEventHandlers() {
         complaint,
         tasks: [],
         currentMileage: Number(existingVehicle?.currentMileage) || 0,
-        status: "Pending",
+        status: selectedMechId ? "In Service" : "Pending",
         mechanicNotes: "",
         partsUsed,
         laborCharge,
