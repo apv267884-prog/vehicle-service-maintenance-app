@@ -988,16 +988,27 @@ function bindEventHandlers() {
     if (submitBtn) submitBtn.disabled = true;
 
     try {
-      const customerName = document.getElementById("job-customer-name").value.trim();
-      const customerPhone = document.getElementById("job-customer-phone").value.trim();
-      const regNumber = document.getElementById("job-reg-number").value.trim().toUpperCase();
-      const makeModel = document.getElementById("job-make-model").value.trim();
-      const vehicleType = document.getElementById("job-vehicle-type")?.value || "Car / Sedan";
-      const notesEl =
-        document.getElementById("job-notes") || document.getElementById("job-complaint");
-      const complaint = (notesEl?.value || "").trim();
-      const laborCharge = Number(document.getElementById("job-est-labor")?.value) || 0;
-      const selectedMechId = document.getElementById("job-mechanic-select").value;
+      const getVal = (ids) => {
+        for (const id of ids) {
+          const el = document.getElementById(id);
+          if (el && typeof el.value === "string") return el.value.trim();
+        }
+        return "";
+      };
+
+      const customerName = getVal(["job-customer-name", "job-owner-name"]);
+      const customerPhone = getVal(["job-customer-phone", "job-owner-phone"]);
+      const regNumber = getVal(["job-reg-number", "job-vehicle-reg"]).toUpperCase();
+      const makeModel = getVal(["job-make-model", "job-vehicle-model"]);
+      const vehicleType = getVal(["job-vehicle-type"]) || "Car / Sedan";
+      const complaint = getVal(["job-notes", "job-complaint"]);
+      const laborCharge = Number(getVal(["job-est-labor", "job-labor"])) || 0;
+      const selectedMechId = getVal(["job-mechanic-select"]);
+
+      if (!customerName || !regNumber || !makeModel || !complaint) {
+        throw new Error("Please fill in Customer Name, Registration Number, Make & Model, and Work Notes.");
+      }
+
       const selectedMech = allUsers.find((u) => u.uid === selectedMechId);
 
       const partsUsed = pendingEstimateParts
