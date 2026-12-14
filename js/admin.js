@@ -50,6 +50,7 @@ let allUsers = [];
 let activeJobFilter = "ALL";
 let activeReceiptContext = null;
 let pendingEstimateParts = [];
+let pendingOtherServices = [];
 let pendingBillItems = [];
 
 // Bootstrap modal instances
@@ -222,12 +223,59 @@ function renderJobEstimatePartRows() {
   updateJobEstimateTotalPreview();
 }
 
+/**
+ * Renders editable Other Service / Repair rows (e.g., Greasing, Oiling, Washing)
+ * inside the New Walk-In Job Card modal.
+ */
+function renderJobOtherServiceRows() {
+  const container = document.getElementById("job-other-services-container");
+  if (!container) return;
+
+  if (pendingOtherServices.length === 0) {
+    container.innerHTML = `<div class="text-slate-500 small">No extra service charges added. Click "Add Service" for washing, greasing, oiling, etc.</div>`;
+    updateJobEstimateTotalPreview();
+    return;
+  }
+
+  container.innerHTML = pendingOtherServices
+    .map(
+      (item, idx) => `
+      <div class="row g-2 align-items-center job-other-service-row" data-index="${idx}">
+        <div class="col-7">
+          <input type="text" class="form-control form-control-sm job-other-service-name" placeholder="Service (e.g., Washing, Greasing, Oiling)" value="${escapeHtml(
+            item.name
+          )}" />
+        </div>
+        <div class="col-4">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">₹</span>
+            <input type="number" class="form-control job-other-service-cost" min="0" step="1" value="${escapeHtml(
+              item.cost
+            )}" />
+          </div>
+        </div>
+        <div class="col-1 text-end">
+          <button type="button" class="btn btn-outline-danger btn-sm remove-job-other-service-btn" title="Remove service">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </div>`
+    )
+    .join("");
+
+  updateJobEstimateTotalPreview();
+}
+
 function updateJobEstimateTotalPreview() {
   const previewEl = document.getElementById("job-est-total-preview");
   if (!previewEl) return;
   const partsTotal = pendingEstimateParts.reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
+  const otherServicesTotal = pendingOtherServices.reduce(
+    (sum, s) => sum + (Number(s.cost) || 0),
+    0
+  );
   const laborTotal = Number(document.getElementById("job-est-labor")?.value) || 0;
-  previewEl.textContent = formatINR(partsTotal + laborTotal);
+  previewEl.textContent = formatINR(partsTotal + otherServicesTotal + laborTotal);
 }
 
 /**
@@ -236,7 +284,9 @@ function updateJobEstimateTotalPreview() {
 function openNewJobCardModal() {
   document.getElementById("new-jobcard-form").reset();
   pendingEstimateParts = [];
+  pendingOtherServices = [];
   renderJobEstimatePartRows();
+  renderJobOtherServiceRows();
   populateNewJobMechanicSelect();
   newJobCardModal.show();
 }
@@ -293,8 +343,10 @@ function renderJobCardsTable() {
     .map((job) => {
       const cardId = job.jobCardId || job.id;
       const parts = Array.isArray(job.partsUsed) ? job.partsUsed : [];
+      const otherServices = Array.isArray(job.otherServices) ? job.otherServices : [];
       const partsCost = parts.reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
-      const totalEst = partsCost + (Number(job.laborCharge) || 0);
+      const otherCost = otherServices.reduce((sum, s) => sum + (Number(s.cost) || 0), 0);
+      const totalEst = partsCost + otherCost + (Number(job.laborCharge) || 0);
       const existingBill = allBills.find((b) => b.jobCardId === cardId);
       const customerName = getCustomerLabel(job);
 
@@ -401,7 +453,9 @@ function renderJobCardsTable() {
             }
           </td>
           <td class="small">
-            <div>${parts.length} part(s) &bull; Labor ${formatINR(job.laborCharge)}</div>
+            <div>${parts.length} part(s) &bull; ${otherServices.length} service(s) &bull; Labor ${formatINR(
+        job.laborCharge
+      )}</div>
             <div class="fw-semibold">${formatINR(totalEst)}</div>
           </td>
           <td>${getJobStatusBadge(job.status)}</td>
@@ -656,7 +710,7 @@ function renderBillPartRows() {
       (item, idx) => `
       <div class="row g-2 align-items-center bill-part-row" data-index="${idx}">
         <div class="col-7">
-          <input type="text" class="form-control form-control-sm bill-part-desc" placeholder="Part name" value="${escapeHtml(
+          <input type="text" class="form-control form-control-sm bill-part-desc" placeholder="Part or service item" value="${escapeHtml(
             item.description
           )}" />
         </div>
@@ -702,7 +756,7 @@ function renderBillPartRows() {
 
 /**
  * Opens Generate Itemized Invoice modal from a Completed job card,
- * pre-filling estimated parts and labor added during job card creation.
+ * pre-filling estimated parts, other services (washing/greasing/oiling), and labor.
  */
 function openGenerateBillModal(jobCardId) {
   const job = allJobCards.find((j) => (j.jobCardId || j.id) === jobCardId);
@@ -735,10 +789,17 @@ function openGenerateBillModal(jobCardId) {
   `;
 
   const parts = Array.isArray(job.partsUsed) ? job.partsUsed : [];
-  pendingBillItems = parts.map((p) => ({
-    description: p.name || p.description || "Spare Part",
-    amount: Number(p.cost ?? p.amount) || 0
-  }));
+  const otherServices = Array.isArray(job.otherServices) ? job.otherServices : [];
+  pendingBillItems = [
+    ...parts.map((p) => ({
+      description: p.name || p.description || "Spare Part",
+      amount: Number(p.cost ?? p.amount) || 0
+    })),
+    ...otherServices.map((s) => ({
+      description: s.name || "Service Charge",
+      amount: Number(s.cost) || 0
+    }))
+  ];
 
   renderBillPartRows();
   document.getElementById("bill-labor-input").value = Number(job.laborCharge) || 0;
@@ -875,6 +936,7 @@ async function seedDemoData() {
       status: "Pending",
       mechanicNotes: "",
       partsUsed: [{ name: "Front Brake Pad Set", cost: 2800 }],
+      otherServices: [{ name: "Chassis Greasing & Washing", cost: 450 }],
       laborCharge: 900,
       createdBy: currentUser?.uid || "",
       createdAt: serverTimestamp(),
@@ -903,6 +965,7 @@ async function seedDemoData() {
         { name: "OEM Oil Filter", cost: 420 },
         { name: "Cabin AC Air Filter", cost: 580 }
       ],
+      otherServices: [{ name: "Full Wash & Oiling", cost: 500 }],
       laborCharge: 1200,
       createdBy: currentUser?.uid || "",
       createdAt: serverTimestamp(),
@@ -979,6 +1042,43 @@ function bindEventHandlers() {
     });
   }
 
+  // Add/update other repair & service charges (greasing, oiling, washing, etc.)
+  const addJobOtherServiceBtn = document.getElementById("add-job-other-service-btn");
+  const jobOtherServicesContainer = document.getElementById("job-other-services-container");
+
+  if (addJobOtherServiceBtn) {
+    addJobOtherServiceBtn.addEventListener("click", () => {
+      pendingOtherServices.push({ name: "", cost: 0 });
+      renderJobOtherServiceRows();
+    });
+  }
+
+  if (jobOtherServicesContainer) {
+    jobOtherServicesContainer.addEventListener("input", (e) => {
+      const row = e.target.closest(".job-other-service-row");
+      if (!row) return;
+      const idx = Number(row.dataset.index);
+      if (!pendingOtherServices[idx]) return;
+
+      if (e.target.classList.contains("job-other-service-name")) {
+        pendingOtherServices[idx].name = e.target.value;
+      } else if (e.target.classList.contains("job-other-service-cost")) {
+        pendingOtherServices[idx].cost = Number(e.target.value) || 0;
+        updateJobEstimateTotalPreview();
+      }
+    });
+
+    jobOtherServicesContainer.addEventListener("click", (e) => {
+      const removeBtn = e.target.closest(".remove-job-other-service-btn");
+      if (!removeBtn) return;
+      const row = removeBtn.closest(".job-other-service-row");
+      if (!row) return;
+      const idx = Number(row.dataset.index);
+      pendingOtherServices.splice(idx, 1);
+      renderJobOtherServiceRows();
+    });
+  }
+
   // Create New Walk-In Job Card + Vehicle registration/update via writeBatch
   document.getElementById("new-jobcard-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1006,7 +1106,9 @@ function bindEventHandlers() {
       const selectedMechId = getVal(["job-mechanic-select"]);
 
       if (!customerName || !regNumber || !makeModel || !complaint) {
-        throw new Error("Please fill in Customer Name, Registration Number, Make & Model, and Work Notes.");
+        throw new Error(
+          "Please fill in Customer Name, Registration Number, Make & Model, and Work Notes."
+        );
       }
 
       const selectedMech = allUsers.find((u) => u.uid === selectedMechId);
@@ -1014,6 +1116,10 @@ function bindEventHandlers() {
       const partsUsed = pendingEstimateParts
         .map((p) => ({ name: (p.name || "").trim(), cost: Number(p.cost) || 0 }))
         .filter((p) => p.name.length > 0);
+
+      const otherServices = pendingOtherServices
+        .map((s) => ({ name: (s.name || "").trim(), cost: Number(s.cost) || 0 }))
+        .filter((s) => s.name.length > 0);
 
       const existingVehicle = allVehicles.find(
         (v) => (v.regNumber || "").toUpperCase() === regNumber
@@ -1068,6 +1174,7 @@ function bindEventHandlers() {
         status: selectedMechId ? "In Service" : "Pending",
         mechanicNotes: "",
         partsUsed,
+        otherServices,
         laborCharge,
         createdBy: currentUser?.uid || "",
         createdAt: serverTimestamp(),
@@ -1142,15 +1249,15 @@ function bindEventHandlers() {
   });
 
   // Job card status filter buttons
-  document.querySelectorAll("#admin-job-filters button[data-status]").forEach((btn) => {
+  document.querySelectorAll("#admin-job-filters button[data-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("#admin-job-filters button[data-status]").forEach((b) => {
+      document.querySelectorAll("#admin-job-filters button[data-filter]").forEach((b) => {
         b.classList.remove("btn-dark", "active");
         b.classList.add("btn-outline-secondary");
       });
       btn.classList.remove("btn-outline-secondary");
       btn.classList.add("btn-dark", "active");
-      activeJobFilter = btn.dataset.status;
+      activeJobFilter = btn.dataset.filter;
       renderJobCardsTable();
     });
   });

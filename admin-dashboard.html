@@ -285,6 +285,7 @@
 
               <div class="col-12">
                 <div class="border rounded-3 p-3 bg-light">
+                  <!-- Estimated Spare Parts -->
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-semibold small text-uppercase text-slate-500">Estimated Parts &amp; Cost (INR)</span>
                     <button type="button" class="btn btn-outline-primary btn-sm" id="add-job-est-part-btn">
@@ -294,6 +295,17 @@
 
                   <div id="job-est-parts-container" class="d-flex flex-column gap-2 mb-3"></div>
 
+                  <!-- Other Repair / Service Charges (Greasing, Oiling, Washing, etc.) -->
+                  <div class="d-flex justify-content-between align-items-center mb-2 pt-2 border-top">
+                    <span class="fw-semibold small text-uppercase text-slate-500">Other Service / Repair Costs (Greasing, Oiling, Washing, etc.)</span>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="add-job-other-service-btn">
+                      <i class="bi bi-plus-lg me-1"></i> Add Service
+                    </button>
+                  </div>
+
+                  <div id="job-other-services-container" class="d-flex flex-column gap-2 mb-3"></div>
+
+                  <!-- Labor & Estimated Total -->
                   <div class="row g-3 align-items-center border-top pt-2">
                     <div class="col-sm-6">
                       <label for="job-est-labor" class="form-label small fw-semibold mb-1">Estimated Labor Charge (₹)</label>
