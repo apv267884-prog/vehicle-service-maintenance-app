@@ -10,7 +10,7 @@
  * - Itemized INR invoice generation from Completed job cards (`bills`)
  * - Payment status toggle (`Pending` <-> `Paid`)
  * - Final delivery approval (`Completed` -> `Delivered` after billing)
- * - Job card deletion (with linked bill cleanup)
+ * - Delete support across Job Cards, Bills/Invoices, Vehicles, and Staff Accounts
  */
 
 import {
@@ -517,7 +517,79 @@ async function deleteJobCard(jobCardId, buttonEl) {
 }
 
 /**
- * Renders the Billing & Invoices table with Payment Status toggle.
+ * Deletes an invoice / bill from Firestore.
+ */
+async function deleteBill(billId, buttonEl) {
+  const bill = allBills.find((b) => (b.billId || b.id) === billId);
+  if (!bill) return;
+
+  const confirmMsg = `Delete invoice ${bill.billId} for ${bill.regNumber} (${formatINR(
+    bill.totalAmount
+  )})? This cannot be undone.`;
+  if (!window.confirm(confirmMsg)) return;
+
+  if (buttonEl) buttonEl.disabled = true;
+
+  try {
+    await deleteDoc(doc(db, "bills", bill.billId || bill.id));
+    showToast("Invoice deleted.", "success");
+  } catch (err) {
+    showToast("Failed to delete invoice: " + err.message, "danger");
+    if (buttonEl) buttonEl.disabled = false;
+  }
+}
+
+/**
+ * Deletes a registered vehicle record from Firestore.
+ */
+async function deleteVehicle(vehicleId, buttonEl) {
+  const vehicle = allVehicles.find((v) => (v.vehicleId || v.id) === vehicleId);
+  if (!vehicle) return;
+
+  const confirmMsg = `Delete vehicle ${vehicle.regNumber} (${vehicle.makeModel})? This cannot be undone.`;
+  if (!window.confirm(confirmMsg)) return;
+
+  if (buttonEl) buttonEl.disabled = true;
+
+  try {
+    await deleteDoc(doc(db, "vehicles", vehicle.vehicleId || vehicle.id));
+    showToast("Vehicle record deleted.", "success");
+  } catch (err) {
+    showToast("Failed to delete vehicle: " + err.message, "danger");
+    if (buttonEl) buttonEl.disabled = false;
+  }
+}
+
+/**
+ * Deletes a staff record from Firestore `users`.
+ */
+async function deleteUserRecord(userId, buttonEl) {
+  const targetUser = allUsers.find((u) => (u.uid || u.id) === userId);
+  if (!targetUser) return;
+
+  if ((targetUser.uid || targetUser.id) === currentUser?.uid) {
+    showToast("You cannot delete your own currently signed-in admin account.", "warning");
+    return;
+  }
+
+  const confirmMsg = `Remove staff record for ${targetUser.name || targetUser.email} (${
+    targetUser.role || "user"
+  })? This cannot be undone.`;
+  if (!window.confirm(confirmMsg)) return;
+
+  if (buttonEl) buttonEl.disabled = true;
+
+  try {
+    await deleteDoc(doc(db, "users", targetUser.uid || targetUser.id));
+    showToast("Staff account record deleted.", "success");
+  } catch (err) {
+    showToast("Failed to delete staff record: " + err.message, "danger");
+    if (buttonEl) buttonEl.disabled = false;
+  }
+}
+
+/**
+ * Renders the Billing & Invoices table with Payment Status toggle and Delete button.
  */
 function renderBillsTable() {
   const tbody = document.getElementById("admin-bills-tbody");
@@ -528,6 +600,7 @@ function renderBillsTable() {
 
   tbody.innerHTML = allBills
     .map((bill) => {
+      const billKey = bill.billId || bill.id;
       const itemsCount = Array.isArray(bill.items) ? bill.items.length : 0;
       const isPaid = bill.paymentStatus === "Paid";
 
@@ -543,15 +616,20 @@ function renderBillsTable() {
             <div class="d-flex justify-content-end gap-1 flex-wrap">
               <button class="btn btn-sm ${
                 isPaid ? "btn-outline-warning" : "btn-outline-success"
-              } toggle-payment-btn" data-id="${escapeHtml(bill.billId)}" data-next="${
+              } toggle-payment-btn" data-id="${escapeHtml(billKey)}" data-next="${
         isPaid ? "Pending" : "Paid"
       }">
                 ${isPaid ? "Mark Pending" : "Mark Paid"}
               </button>
               <button class="btn btn-outline-primary btn-sm preview-bill-btn" data-bill-id="${escapeHtml(
-                bill.billId
-              )}">
+                billKey
+              )}" title="Preview / Print Invoice">
                 <i class="bi bi-printer"></i>
+              </button>
+              <button class="btn btn-outline-danger btn-sm delete-bill-btn" data-id="${escapeHtml(
+                billKey
+              )}" title="Delete Invoice">
+                <i class="bi bi-trash"></i>
               </button>
             </div>
           </td>
@@ -577,20 +655,25 @@ function renderBillsTable() {
   tbody.querySelectorAll(".preview-bill-btn").forEach((btn) => {
     btn.addEventListener("click", () => openReceiptPreview(btn.dataset.billId));
   });
+
+  tbody.querySelectorAll(".delete-bill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => deleteBill(btn.dataset.id, btn));
+  });
 }
 
 /**
- * Renders all registered vehicles with automated reminder flags.
+ * Renders all registered vehicles with automated reminder flags and Delete button.
  */
 function renderVehiclesTable() {
   const tbody = document.getElementById("admin-vehicles-tbody");
   if (allVehicles.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-slate-500 py-4">No vehicles registered yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-slate-500 py-4">No vehicles registered yet.</td></tr>`;
     return;
   }
 
   tbody.innerHTML = allVehicles
     .map((v) => {
+      const vehicleKey = v.vehicleId || v.id;
       const rem = getMaintenanceReminder(v);
       return `
         <tr>
@@ -616,18 +699,29 @@ function renderVehiclesTable() {
             </span>
             <div class="small text-slate-500 mt-1">${escapeHtml(rem.reason)}</div>
           </td>
+          <td class="text-end">
+            <button type="button" class="btn btn-outline-danger btn-sm delete-vehicle-btn" data-id="${escapeHtml(
+              vehicleKey
+            )}" title="Delete Vehicle">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
         </tr>`;
     })
     .join("");
+
+  tbody.querySelectorAll(".delete-vehicle-btn").forEach((btn) => {
+    btn.addEventListener("click", () => deleteVehicle(btn.dataset.id, btn));
+  });
 }
 
 /**
- * Renders the Staff directory from Firestore `users`.
+ * Renders the Staff directory from Firestore `users` with Delete button.
  */
 function renderUsersTable() {
   const tbody = document.getElementById("admin-users-tbody");
   if (allUsers.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-slate-500 py-4">No staff records found.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center text-slate-500 py-4">No staff records found.</td></tr>`;
     return;
   }
 
@@ -637,8 +731,10 @@ function renderUsersTable() {
   };
 
   tbody.innerHTML = allUsers
-    .map(
-      (u) => `
+    .map((u) => {
+      const userKey = u.uid || u.id;
+      const isSelf = userKey === currentUser?.uid;
+      return `
       <tr>
         <td class="fw-semibold">${escapeHtml(u.name)}</td>
         <td>${escapeHtml(u.email)}</td>
@@ -649,9 +745,20 @@ function renderUsersTable() {
           </span>
         </td>
         <td class="small text-slate-500">${formatDisplayDate(u.createdAt)}</td>
-      </tr>`
-    )
+        <td class="text-end">
+          <button type="button" class="btn btn-outline-danger btn-sm delete-user-btn" data-id="${escapeHtml(
+            userKey
+          )}" ${isSelf ? "disabled title=\"Cannot delete active admin\"" : "title=\"Delete Staff Account\""}>
+            <i class="bi bi-trash"></i>
+          </button>
+        </td>
+      </tr>`;
+    })
     .join("");
+
+  tbody.querySelectorAll(".delete-user-btn").forEach((btn) => {
+    btn.addEventListener("click", () => deleteUserRecord(btn.dataset.id, btn));
+  });
 }
 
 /**
@@ -846,7 +953,7 @@ async function markJobDelivered(jobCardId, buttonEl) {
  * Opens the shared itemized receipt modal for previewing/printing.
  */
 function openReceiptPreview(billId) {
-  const bill = allBills.find((b) => b.billId === billId);
+  const bill = allBills.find((b) => (b.billId || b.id) === billId);
   if (!bill) return;
   const linkedJob = allJobCards.find((j) => (j.jobCardId || j.id) === bill.jobCardId) || null;
   activeReceiptContext = { bill, jobCard: linkedJob };
