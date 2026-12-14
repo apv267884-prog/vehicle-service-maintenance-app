@@ -11,7 +11,6 @@
  * - Payment status toggle (`Pending` <-> `Paid`)
  * - Final delivery approval (`Completed` -> `Delivered` after billing)
  * - Job card deletion (with linked bill cleanup)
- * - Optional Demo Data Seeding helper for demonstration
  */
 
 import {
@@ -855,147 +854,6 @@ function openReceiptPreview(billId) {
   receiptModal.show();
 }
 
-/**
- * Optional Demo Data Seeding Helper for demonstration:
- * Seeds walk-in sample vehicles, jobCards across statuses, and a maintenanceLog
- * using a Firestore writeBatch with safe defaults.
- */
-async function seedDemoData() {
-  const btn = document.getElementById("seed-demo-btn");
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Seeding...';
-
-  try {
-    const batch = writeBatch(db);
-    const today = todayISO();
-
-    const realMechanic = allUsers.find((u) => u.role === "mechanic");
-    const demoMechId = realMechanic ? realMechanic.uid : "demo_mechanic_01";
-    const demoMechName = realMechanic ? realMechanic.name : "Vikram Patil (Demo)";
-
-    if (!realMechanic) {
-      batch.set(doc(db, "users", demoMechId), {
-        uid: demoMechId,
-        name: demoMechName,
-        email: "vikram.demo@servicecenter.local",
-        phone: "9820044556",
-        role: "mechanic",
-        createdAt: serverTimestamp()
-      });
-    }
-
-    const veh1Ref = doc(db, "vehicles", "demo_veh_creta");
-    const veh1Schedule = calculateNextService("2026-06-01", 30000);
-    batch.set(veh1Ref, {
-      vehicleId: veh1Ref.id,
-      ownerId: null,
-      customerName: "Rohan Deshmukh (Walk-In)",
-      customerPhone: "9820011223",
-      ownerName: "Rohan Deshmukh (Walk-In)",
-      regNumber: "MH-06-AB-1234",
-      makeModel: "Hyundai Creta SX (2023)",
-      vehicleType: "SUV / MUV",
-      currentMileage: 34750,
-      lastServiceDate: "2026-06-01",
-      lastServiceMileage: 30000,
-      ...veh1Schedule
-    });
-
-    const veh2Ref = doc(db, "vehicles", "demo_veh_swift");
-    const veh2Schedule = calculateNextService(today, 22400);
-    batch.set(veh2Ref, {
-      vehicleId: veh2Ref.id,
-      ownerId: null,
-      customerName: "Ananya Kulkarni (Walk-In)",
-      customerPhone: "9820033445",
-      ownerName: "Ananya Kulkarni (Walk-In)",
-      regNumber: "MH-06-CD-5678",
-      makeModel: "Maruti Suzuki Swift ZXi",
-      vehicleType: "Car / Sedan",
-      currentMileage: 22400,
-      lastServiceDate: today,
-      lastServiceMileage: 22400,
-      ...veh2Schedule
-    });
-
-    const job1Ref = doc(db, "jobCards", "demo_job_pending");
-    batch.set(job1Ref, {
-      jobCardId: job1Ref.id,
-      vehicleId: veh1Ref.id,
-      ownerId: null,
-      regNumber: "MH-06-AB-1234",
-      makeModel: "Hyundai Creta SX (2023)",
-      customerName: "Rohan Deshmukh (Walk-In)",
-      customerPhone: "9820011223",
-      ownerName: "Rohan Deshmukh (Walk-In)",
-      mechanicId: "",
-      mechanicName: "Unassigned",
-      complaint: "35,000 km periodic service + front brake pad squeaking check",
-      tasks: [],
-      currentMileage: 34750,
-      status: "Pending",
-      mechanicNotes: "",
-      partsUsed: [{ name: "Front Brake Pad Set", cost: 2800 }],
-      otherServices: [{ name: "Chassis Greasing & Washing", cost: 450 }],
-      laborCharge: 900,
-      createdBy: currentUser?.uid || "",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
-
-    const job2Ref = doc(db, "jobCards", "demo_job_completed");
-    batch.set(job2Ref, {
-      jobCardId: job2Ref.id,
-      vehicleId: veh2Ref.id,
-      ownerId: null,
-      regNumber: "MH-06-CD-5678",
-      makeModel: "Maruti Suzuki Swift ZXi",
-      customerName: "Ananya Kulkarni (Walk-In)",
-      customerPhone: "9820033445",
-      ownerName: "Ananya Kulkarni (Walk-In)",
-      mechanicId: demoMechId,
-      mechanicName: demoMechName,
-      complaint: "Annual engine oil change, AC filter cleaning, and wheel alignment",
-      tasks: [],
-      currentMileage: 22400,
-      status: "Completed",
-      mechanicNotes: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and aligned wheels.",
-      partsUsed: [
-        { name: "5W-30 Fully Synthetic Engine Oil (4L)", cost: 2450 },
-        { name: "OEM Oil Filter", cost: 420 },
-        { name: "Cabin AC Air Filter", cost: 580 }
-      ],
-      otherServices: [{ name: "Full Wash & Oiling", cost: 500 }],
-      laborCharge: 1200,
-      createdBy: currentUser?.uid || "",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp()
-    });
-
-    const logRef = doc(db, "maintenanceLogs", "demo_log_swift");
-    batch.set(logRef, {
-      logId: logRef.id,
-      vehicleId: veh2Ref.id,
-      ownerId: null,
-      regNumber: "MH-06-CD-5678",
-      jobCardId: job2Ref.id,
-      serviceSummary: "Replaced 5W-30 synthetic oil, oil filter, cabin AC filter, and aligned wheels.",
-      serviceDate: today,
-      mileageAtService: 22400,
-      nextDueMileage: veh2Schedule.nextServiceDueMileage,
-      nextDueDate: veh2Schedule.nextServiceDueDate
-    });
-
-    await batch.commit();
-    showToast("Demo data seeded! Check Job Cards, Vehicles, and Staff tabs.", "success");
-  } catch (err) {
-    showToast("Demo seeding failed: " + err.message, "danger");
-  } finally {
-    btn.disabled = false;
-    btn.innerHTML = '<i class="bi bi-database-add me-1"></i> <span class="d-none d-md-inline">Seed Demo Data</span>';
-  }
-}
-
 function bindEventHandlers() {
   // Open New Walk-In Job Card modal
   document.getElementById("open-new-jobcard-btn")?.addEventListener("click", openNewJobCardModal);
@@ -1326,9 +1184,6 @@ function bindEventHandlers() {
       downloadReceiptFile(activeReceiptContext.bill, activeReceiptContext.jobCard);
     }
   });
-
-  // Optional demo data seeding button
-  document.getElementById("seed-demo-btn")?.addEventListener("click", seedDemoData);
 }
 
 initAdminDashboard();
